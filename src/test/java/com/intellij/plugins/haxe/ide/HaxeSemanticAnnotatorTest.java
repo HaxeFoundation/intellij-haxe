@@ -1066,6 +1066,13 @@ public class HaxeSemanticAnnotatorTest extends HaxeSemanticAnnotatorTestBase {
     public void testNoIncompatibleTypeErrorOnChainedMaps() throws Exception {
       doTestNoFixWithWarnings();
     }
+
+    @Test
+    @DisplayName("collections filled later")
+    public void testCollectionsFilledLater() throws Exception {
+      myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
+      doTestNoFixWithWarnings();
+    }
   }
 
   @Nested
