@@ -29,6 +29,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 import static com.intellij.plugins.haxe.model.type.UnificationRules.*;
@@ -232,7 +233,7 @@ public class HaxeTypeUnifier {
     // @TODO: this could be really slow, hotspot for optimizing
 
     for (HaxeClassModel type : atypes) {
-      if (btypes.contains(type)) {
+      if (btypes.contains(type) || containsCopyOf(type, btypes)) {
         // @TODO: generics
         if (specificsA.length == 0 && specificsB.length == 0) {
           return SpecificHaxeClassReference.withoutGenerics(new HaxeClassReference(type, context));
@@ -281,6 +282,14 @@ public class HaxeTypeUnifier {
 
     // @TODO: Do a proper unification
     return SpecificTypeReference.getUnknown(a.getElementContext());
+  }
+
+  private static boolean containsCopyOf(@NotNull HaxeClassModel type, @NotNull Set<HaxeClassModel> types) {
+    String name = type.getName();
+    for (HaxeClassModel other : types) {
+      if (Objects.equals(name, other.getName()) && SpecificTypeReference.hasSameQualifiedInfo(type, other)) return true;
+    }
+    return false;
   }
 
   @Nullable
