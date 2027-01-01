@@ -682,8 +682,10 @@ functionLiteral ::= keywordFunctionLiteral | arrowFunctionLiteral // TODO consid
 arrayLiteral ::= <<isInitializersAllowed>> '[' (expressionList ','?)? ']'
 {mixin="com.intellij.plugins.haxe.lang.psi.impl.HaxeReferenceImpl" implements="com.intellij.plugins.haxe.lang.psi.HaxeReference"}
 
-mapLiteral ::=  <<isInitializersAllowed>> <<pushStateMapInitializerOrMacro>> '[' <<resetMapInitExpressionCounter>> (mapInitializerExpressionList | mapLoopInitializerExpression)  <<hasMapInitExpressions>> ']'
-{pin=6 mixin="com.intellij.plugins.haxe.lang.psi.impl.HaxeReferenceImpl" implements="com.intellij.plugins.haxe.lang.psi.HaxeReference" hooks=[popMapInitOrMacroState]}
+mapLiteral ::=  <<isInitializersAllowed>> <<pushStateMapInitializerOrMacro>> '[' mapLiteralContent ']'
+{pin=4 mixin="com.intellij.plugins.haxe.lang.psi.impl.HaxeReferenceImpl" implements="com.intellij.plugins.haxe.lang.psi.HaxeReference" hooks=[popMapInitOrMacroState]}
+private mapLiteralContent ::= <<startMapInitExpressionCounter>> (mapInitializerExpressionList | mapLoopInitializerExpression) <<hasMapInitExpressions>>
+{hooks=[restoreMapInitExpressionCounter]}
 
 optionalMark ::= '?'
 // this order is important, if new is first then  the return value for `(Int->Void)->(String->Void)->Float` becomes `(String->Void)->Float` and not `Float` as its suppose to be
