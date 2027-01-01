@@ -190,7 +190,7 @@ public final class ProjectXmlParser {
   /** A reader over the text as the tools read it: attribute values may hold a raw {@code <} or {@code &} ({@link ProjectXmlEscaping}). */
   @NotNull
   private static XMLStreamReader readerOf(@NotNull String content) throws XMLStreamException {
-    String escaped = ProjectXmlEscaping.escapeAttributeValues(content);
+    String escaped = ProjectXmlEscaping.escape(content);
     return createSecureFactory().createXMLStreamReader(new StringReader(escaped));
   }
 
