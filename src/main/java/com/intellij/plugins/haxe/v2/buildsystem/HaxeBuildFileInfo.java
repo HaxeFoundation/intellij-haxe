@@ -21,7 +21,8 @@ public record HaxeBuildFileInfo(@Nullable HaxeTarget target,
                                 @NotNull List<HaxeDefine> defines,
                                 @NotNull List<HaxeLibDependency> libraries,
                                 @NotNull List<String> classpaths,
-                                @NotNull Map<String, String> packageRemaps) {
+                                @NotNull Map<String, String> packageRemaps,
+                                @NotNull List<String> macros) {
 
   public static final HaxeBuildFileInfo EMPTY = new HaxeBuildFileInfo(null, null, List.of(), List.of(), List.of());
 
@@ -30,17 +31,17 @@ public record HaxeBuildFileInfo(@Nullable HaxeTarget target,
                            @NotNull List<HaxeDefine> defines,
                            @NotNull List<HaxeLibDependency> libraries,
                            @NotNull List<String> classpaths) {
-    this(target, targetOutput, defines, libraries, classpaths, Map.of());
+    this(target, targetOutput, defines, libraries, classpaths, Map.of(), List.of());
   }
 
   @NotNull
   public HaxeBuildFileInfo withTarget(@Nullable HaxeTarget target, @Nullable String targetOutput) {
-    return new HaxeBuildFileInfo(target, targetOutput, defines, libraries, classpaths, packageRemaps);
+    return new HaxeBuildFileInfo(target, targetOutput, defines, libraries, classpaths, packageRemaps, macros);
   }
 
   @NotNull
   public HaxeBuildFileInfo withLibraries(@NotNull List<HaxeLibDependency> libraries) {
-    return new HaxeBuildFileInfo(target, targetOutput, defines, libraries, classpaths, packageRemaps);
+    return new HaxeBuildFileInfo(target, targetOutput, defines, libraries, classpaths, packageRemaps, macros);
   }
 
   /**

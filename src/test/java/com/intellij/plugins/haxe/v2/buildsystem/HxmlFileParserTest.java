@@ -130,10 +130,12 @@ public class HxmlFileParserTest {
       -js bin/app.js
       --remap malformed
       --remap old.pack:new.pack
+      --macro keep('a b')
       """);
 
     assertEquals(Map.of("flash", "openfl", "old.pack", "new.pack"), info.packageRemaps());
     assertEquals(info.packageRemaps(), info.withTarget(HaxeTarget.HL, null).withLibraries(List.of()).packageRemaps());
+    assertEquals(List.of("keep('a b')"), info.withTarget(HaxeTarget.HL, null).withLibraries(List.of()).macros());
   }
 
   @Test

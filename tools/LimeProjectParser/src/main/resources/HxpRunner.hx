@@ -86,10 +86,15 @@ class HxpRunner {
 		}
 
 		var remaps = {};
+		var macros = [];
 		for (flag in project.haxeflags) {
 			var remap = ~/^--remap\s+([^:\s]+):(\S+)/;
 			if (remap.match(flag)) {
 				Reflect.setField(remaps, remap.matched(1), remap.matched(2));
+			}
+			var call = ~/^--macro\s+(.+)$/;
+			if (call.match(flag)) {
+				macros.push(call.matched(1));
 			}
 		}
 
@@ -100,6 +105,7 @@ class HxpRunner {
 			defines: defines,
 			haxedefs: haxedefs,
 			remaps: remaps,
+			macros: macros,
 			haxelibs: haxelibs,
 			sources: project.sources,
 			app: {

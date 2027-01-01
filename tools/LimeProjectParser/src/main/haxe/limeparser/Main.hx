@@ -123,6 +123,7 @@ class Main {
 			defines: mapToObject(evaluator.defines),
 			haxedefs: mapToObject(evaluator.haxedefs),
 			remaps: mapToObject(evaluator.remaps),
+			macros: evaluator.macros,
 			haxelibs: evaluator.haxelibs,
 			sources: evaluator.sources,
 			app: {path: evaluator.appPath, file: evaluator.appFile},

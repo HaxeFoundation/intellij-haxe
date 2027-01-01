@@ -268,6 +268,7 @@ class TestMain {
 			<haxeflag name="--remap" value="flash:openfl"/>
 			<haxeflag name="--remap joined:target"/>
 			<haxeflag name="--remap" value="skipped:target" unless="kept"/>
+			<haxeflag name="--macro" value="keep(\'a:b\')"/>
 			<set name="kept"/>
 			<haxeflag name="--remap" value="later:target" unless="kept"/>
 		</project>';
@@ -277,6 +278,7 @@ class TestMain {
 		assertEquals("target", result.remaps.get("skipped"), "the condition holds before the define is set");
 		assertTrue(!result.remaps.exists("later"), "an excluded flag is not reported");
 		assertTrue(Lambda.count(result.remaps) == 3, "no other flag is a remap");
+		assertEquals("keep('a:b')", result.macros.join("|"), "--macro as name, the call as value");
 	}
 
 	static function setBuildDirMovesTheExportRoot():Void {

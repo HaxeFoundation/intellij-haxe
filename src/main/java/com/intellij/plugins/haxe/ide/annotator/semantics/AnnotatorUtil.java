@@ -7,6 +7,7 @@ import com.intellij.plugins.haxe.lang.psi.impl.HaxeInactiveBody;
 import com.intellij.plugins.haxe.metadata.psi.HaxeMeta;
 import com.intellij.plugins.haxe.model.HaxeClassModel;
 import com.intellij.plugins.haxe.model.HaxeClassReferenceModel;
+import com.intellij.plugins.haxe.v2.buildtools.context.HaxeGlobalBuildMacros;
 import com.intellij.plugins.haxe.v2.compiler.settings.HaxeCompilerSettings;
 import com.intellij.plugins.haxe.v2.display.HaxeGeneratedCodePreview;
 import com.intellij.psi.PsiElement;
@@ -101,7 +102,8 @@ public class AnnotatorUtil {
    * implements, at any distance.
    */
   public static boolean hasMacroForCodeGeneration(@NotNull HaxeClassModel clazz) {
-    if (clazz.hasCompileTimeMeta(HaxeMeta.BUILD)) return true;
+    if (clazz.hasCompileTimeMeta(HaxeMeta.BUILD) || clazz.hasCompileTimeMeta(HaxeMeta.GENERIC_BUILD)) return true;
+    if (HaxeGlobalBuildMacros.rewrite(clazz.haxeClass)) return true;
     List<HaxeClassModel> superTypes = superTypesOf(clazz);
     for (int i = 0; i < superTypes.size(); i++) {
       HaxeClassModel model = superTypes.get(i);
