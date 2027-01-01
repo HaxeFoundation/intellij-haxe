@@ -25,7 +25,7 @@ public class HaxeInlayUntypedParameterHintsProvider implements InlayHintsProvide
   private static class TypeCollector extends HaxeSharedBypassCollector {
 
     @Override
-    public void collectFromElement(@NotNull PsiElement element, @NotNull InlayTreeSink sink) {
+    protected void collectHints(@NotNull PsiElement element, @NotNull InlayTreeSink sink) {
       //Handles both function-literal and method parameters.
       // methods infer untyped parameters from their usage in the body first, then from
       // call sites (see HaxeUntypedParameterInference)

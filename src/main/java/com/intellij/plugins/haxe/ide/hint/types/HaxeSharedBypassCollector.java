@@ -1,6 +1,7 @@
 package com.intellij.plugins.haxe.ide.hint.types;
 
 import com.intellij.codeInsight.hints.declarative.*;
+import com.intellij.plugins.haxe.ide.annotator.semantics.AnnotatorUtil;
 import com.intellij.plugins.haxe.model.type.*;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.SmartPointerManager;
@@ -15,6 +16,13 @@ import java.util.List;
 
 /** The IDE's type-hint collectors: a resolved type becomes a hint at the declaration's shared anchor, its type names clickable. */
 public abstract class HaxeSharedBypassCollector implements SharedBypassCollector {
+
+  @Override
+  public final void collectFromElement(@NotNull PsiElement element, @NotNull InlayTreeSink sink) {
+    if (!AnnotatorUtil.isInInactiveBranch(element)) collectHints(element, sink);
+  }
+
+  protected abstract void collectHints(@NotNull PsiElement element, @NotNull InlayTreeSink sink);
 
   /** Adds the type's hint for the declaration; nothing for an unknown or invalid type or an unanchored declaration. */
   protected static void addTypeHint(@NotNull PsiElement declaration, @NotNull InlayTreeSink sink, @NotNull ResultHolder type) {

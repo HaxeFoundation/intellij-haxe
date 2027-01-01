@@ -23,7 +23,7 @@ public class HaxeInlayForLoopHintsProvider implements InlayHintsProvider {
   private static class TypeCollector extends HaxeSharedBypassCollector {
 
     @Override
-    public void collectFromElement(@NotNull PsiElement element, @NotNull InlayTreeSink sink) {
+    protected void collectHints(@NotNull PsiElement element, @NotNull InlayTreeSink sink) {
       if (element instanceof HaxeForStatement forStatement) {
         handleForEachHints(element, sink, forStatement);
       }

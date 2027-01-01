@@ -5,6 +5,7 @@ import com.intellij.codeInsight.hints.InlayParameterHintsProvider;
 import com.intellij.codeInsight.hints.Option;
 import com.intellij.plugins.haxe.HaxeComponentType;
 import com.intellij.plugins.haxe.HaxeHintBundle;
+import com.intellij.plugins.haxe.ide.annotator.semantics.AnnotatorUtil;
 import com.intellij.plugins.haxe.lang.psi.*;
 import com.intellij.plugins.haxe.lang.psi.fakes.HaxeFakeNamedComponent;
 import com.intellij.plugins.haxe.model.*;
@@ -63,6 +64,7 @@ public class HaxeInlayParameterHintsProvider implements InlayParameterHintsProvi
   @Override
   public @NotNull List<InlayInfo> getParameterHints(@NotNull PsiElement element) {
     List<InlayInfo> infoList = new ArrayList<>();
+    if ((element instanceof HaxeNewExpression || element instanceof HaxeCallExpression) && AnnotatorUtil.isInInactiveBranch(element)) return infoList;
 
     if (showHintsForConstructors.isEnabled()) {
       if (element instanceof HaxeNewExpression newExpression) {
