@@ -10,14 +10,14 @@ class <info descr="null">ModuleImportTest</info> {
         modules.ModuleWithoutMainClass.<info descr="null">moduleBFunction</info>();
 
         // should resolve (wildcard import)
-        ModuleWithMainClass.<info descr="null">moduleAFunction</info>(ModuleWithMainClass.<info descr="null">moduleField</info>);
+        <info descr="null">ModuleWithMainClass</info>.<info descr="null">moduleAFunction</info>(<info descr="null">ModuleWithMainClass</info>.<info descr="null">moduleField</info>);
         ModuleWithoutMainClass.<info descr="null">moduleBFunction</info>( ModuleWithoutMainClass.<info descr="null">moduleProperty</info>);
 
         // should resolve (explicit import)
         <info descr="null">moduleCFunction</info>( <info descr="null">moduleCField</info> );
 
 
-        ModuleWithMainClass.<info descr="null">moduleField</info>;
+        <info descr="null">ModuleWithMainClass</info>.<info descr="null">moduleField</info>;
         ModuleWithoutMainClass.<info descr="null">moduleProperty</info>;
 
         // verify using on module  return all types
@@ -27,7 +27,7 @@ class <info descr="null">ModuleImportTest</info> {
 
 
         // should resolve
-        var <info descr="null">instance1</info>:<info descr="null">ModuleWithMainClass.SomeModuleClass</info> =  <info descr="null">new</info> <info descr="null">ModuleWithMainClass.SomeModuleClass</info>();
+        var <info descr="null">instance1</info>:<info descr="null"><info descr="null">ModuleWithMainClass</info>.SomeModuleClass</info> =  <info descr="null">new</info> <info descr="null"><info descr="null">ModuleWithMainClass</info>.SomeModuleClass</info>();
         var <info descr="null">instance2</info>:<info descr="null">ModuleWithMainClass</info> =  <info descr="null">new</info> <info descr="null">ModuleWithMainClass</info>();
 
         // should not resolve
