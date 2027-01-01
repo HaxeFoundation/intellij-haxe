@@ -53,6 +53,13 @@ public class HaxeSemanticAnnotatorTest extends HaxeSemanticAnnotatorTestBase {
   }
 
   @Test
+  @DisplayName("regex ending in an escaped backslash")
+  public void testRegexEndingInEscapedBackslash() throws Exception {
+    myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
+    doTestNoFixWithWarnings();
+  }
+
+  @Test
   @DisplayName("interface methods should have type tags")
   public void testInterfaceMethodsShouldHaveTypeTags() throws Exception {
     doTestNoFixWithWarnings();
