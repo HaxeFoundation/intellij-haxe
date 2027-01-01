@@ -322,7 +322,8 @@ public class HaxePackageModel implements HaxeExposableModel {
 
   @Override
   public PsiElement getBasePsi() {
-    return JavaPsiFacade.getInstance(this.project.getProject()).findPackage(path);
+    PsiElement aPackage = JavaPsiFacade.getInstance(this.project.getProject()).findPackage(path);
+    return aPackage != null ? aPackage : root.access(path);
   }
 
   @Nullable

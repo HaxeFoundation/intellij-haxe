@@ -7,6 +7,7 @@ import com.intellij.plugins.haxe.metadata.psi.HaxeMetadataCompileTimeMeta;
 import com.intellij.plugins.haxe.metadata.psi.impl.HaxeMetadataTypeName;
 import com.intellij.plugins.haxe.metadata.util.HaxeMetadataUtils;
 import com.intellij.plugins.haxe.util.HaxeResolveUtil;
+import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiPackage;
@@ -91,6 +92,7 @@ public final class HaxeAccessRules {
   private static boolean isAllowTargetOf(@NotNull PsiElement target, @NotNull AccessSite site) {
     return switch (target) {
       case PsiPackage aPackage -> isInPackageOrSubpackage(site.file(), aPackage.getQualifiedName());
+      case PsiDirectory directory -> PsiTreeUtil.isAncestor(directory, site.file(), true);
       case HaxeModule module -> site.file() == module.getContainingFile();
       case HaxeClass aClass -> isClassOrModuleOf(site.haxeClass(), aClass);
       case HaxeMethod method -> site.member() != null && site.member().getMemberPsi() == method;
@@ -131,6 +133,7 @@ public final class HaxeAccessRules {
   private static boolean isAccessTargetOf(@NotNull PsiElement target, @NotNull HaxeMemberModel member, @Nullable HaxeClass memberClass) {
     return switch (target) {
       case PsiPackage aPackage -> member.getPackage() == aPackage;
+      case PsiDirectory directory -> member.getBasePsi().getContainingFile().getContainingDirectory() == directory;
       case HaxeModule module -> member.getModule() == module;
       case HaxeClass aClass -> isRelatedClass(memberClass, aClass);
       case HaxeMethod method -> member.getMemberPsi() == method;
@@ -162,13 +165,16 @@ public final class HaxeAccessRules {
     if (!(reference.getFirstChild() instanceof HaxeReferenceExpression packageReference)) return classesWithName;
 
     PsiElement packageResolved = packageReference.resolve();
-    if (packageResolved instanceof PsiPackage aPackage) {
-      String className = reference.getLastChild().getText();
-      for (PsiFile packageFile : aPackage.getFiles(GlobalSearchScope.allScope(metadata.getProject()))) {
-        if (packageFile instanceof HaxeFile haxeFile) {
-          HaxeClassModel classModel = haxeFile.getModel().getClassModel(className);
-          if (classModel != null) classesWithName.add(classModel.haxeClass);
-        }
+    PsiFile[] packageFiles = switch (packageResolved) {
+      case PsiPackage aPackage -> aPackage.getFiles(GlobalSearchScope.allScope(metadata.getProject()));
+      case PsiDirectory directory -> directory.getFiles();
+      case null, default -> PsiFile.EMPTY_ARRAY;
+    };
+    String className = reference.getLastChild().getText();
+    for (PsiFile packageFile : packageFiles) {
+      if (packageFile instanceof HaxeFile haxeFile) {
+        HaxeClassModel classModel = haxeFile.getModel().getClassModel(className);
+        if (classModel != null) classesWithName.add(classModel.haxeClass);
       }
     }
     // a member of a class not named like its module, referenced without the module

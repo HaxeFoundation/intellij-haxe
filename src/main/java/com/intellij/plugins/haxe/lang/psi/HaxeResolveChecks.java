@@ -36,6 +36,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 
 import java.util.*;
+import java.util.regex.Pattern;
 
 import static com.intellij.plugins.haxe.lang.psi.fakes.impl.HaxeFakeComponentStringCode.FAKE_PSI_KEY;
 import static com.intellij.plugins.haxe.lang.psi.impl.HaxeReferenceUtil.*;
@@ -60,6 +61,8 @@ import static com.intellij.plugins.haxe.lang.psi.HaxeResolver.MAX_DEBUG_MESSAGE_
  */
 @CustomLog
 public final class HaxeResolveChecks {
+
+  private static final Pattern QUALIFIED_NAME = Pattern.compile("[a-zA-Z_]\\w*(\\s*\\.\\s*[a-zA-Z_]\\w*)*");
 
   private HaxeResolveChecks() {
   }
@@ -167,12 +170,15 @@ public final class HaxeResolveChecks {
   }
 
   private static @Nullable List<@NotNull PsiElement> checkQualifiedName(@NotNull HaxeReference reference) {
-    if (PsiNameHelper.getInstance(reference.getProject()).isQualifiedName(reference.getText())) {
+    if (QUALIFIED_NAME.matcher(reference.getText()).matches()) {
       List<HaxeModel> resolvedPackage =
         HaxeProjectModel.fromElement(reference).resolve(new FullyQualifiedInfo(reference.getText()), reference.getResolveScope());
-      if (resolvedPackage != null && !resolvedPackage.isEmpty() && resolvedPackage.getFirst() instanceof HaxePackageModel) {
-        LogResolution(reference, "via project qualified name.");
-        return Collections.singletonList(resolvedPackage.getFirst().getBasePsi());
+      if (resolvedPackage != null && !resolvedPackage.isEmpty() && resolvedPackage.getFirst() instanceof HaxePackageModel packageModel) {
+        PsiElement packagePsi = packageModel.getBasePsi();
+        if (packagePsi != null) {
+          LogResolution(reference, "via project qualified name.");
+          return Collections.singletonList(packagePsi);
+        }
       }
     }
     return null;
@@ -2670,7 +2676,7 @@ public final class HaxeResolveChecks {
         }
       }
       PsiElement psi = item.getBasePsi();
-      if (psi instanceof  PsiPackage) return psi;
+      if (psi instanceof PsiPackage || psi instanceof PsiDirectory) return psi;
       if(psi instanceof HaxeFile haxeFile) {
         HaxeModule module = haxeFile.getModule();
         if (module != null) {
