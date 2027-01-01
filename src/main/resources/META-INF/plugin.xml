@@ -171,6 +171,8 @@
     <programRunner implementation="com.intellij.plugins.haxe.runner.debugger.hxcpp.vshaxe.HxcppVshaxeDebugRunner"/>
     <programRunner implementation="com.intellij.plugins.haxe.runner.debugger.hxcpp.intellij.HxcppIntellijRunner"/>
     <programRunner implementation="com.intellij.plugins.haxe.runner.debugger.hxcpp.intellij.HxcppIntellijDebugRunner"/>
+    <programRunner implementation="com.intellij.plugins.haxe.runner.debugger.hxcpp.cppia.CppiaRunner"/>
+    <programRunner implementation="com.intellij.plugins.haxe.runner.debugger.hxcpp.cppia.CppiaDebugRunner"/>
     <programRunner implementation="com.intellij.plugins.haxe.runner.debugger.interp.InterpRunner"/>
     <programRunner implementation="com.intellij.plugins.haxe.runner.debugger.interp.InterpDebugRunner"/>
     <programRunner implementation="com.intellij.plugins.haxe.runner.neko.NekoRunner"/>
@@ -985,6 +987,7 @@
 
     <!-- V2 build system: "Run Haxe action" before-launch step (compiles before run/debug) -->
     <stepsBeforeRunProvider implementation="com.intellij.plugins.haxe.v2.runconfig.HaxeActionBeforeRunTaskProvider"/>
+    <stepsBeforeRunProvider implementation="com.intellij.plugins.haxe.v2.runconfig.CppiaBuildBeforeRunTaskProvider"/>
 
     <readWriteAccessDetector implementation="com.intellij.plugins.haxe.ide.HaxeReadWriteAccessDetector"
                              id="haxe"

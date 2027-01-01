@@ -24,6 +24,7 @@ import com.intellij.plugins.haxe.HaxeBundle;
 import com.intellij.plugins.haxe.runner.debugger.flash.AirConfigurationFactory;
 import com.intellij.plugins.haxe.runner.debugger.flash.FlashConfigurationFactory;
 import com.intellij.plugins.haxe.runner.debugger.hashlink.HashLinkConfigurationFactory;
+import com.intellij.plugins.haxe.runner.debugger.hxcpp.cppia.CppiaConfigurationFactory;
 import com.intellij.plugins.haxe.runner.debugger.hxcpp.legacy.LegacyHxcppConfigurationFactory;
 import com.intellij.plugins.haxe.runner.debugger.hxcpp.vshaxe.HxcppVshaxeConfigurationFactory;
 import com.intellij.plugins.haxe.runner.debugger.hxcpp.intellij.HxcppIntellijConfigurationFactory;
@@ -75,6 +76,7 @@ public class HaxeRunConfigurationType implements ConfigurationType {
       new HashLinkConfigurationFactory(this),
       new HxcppIntellijConfigurationFactory(this),
       new HxcppVshaxeConfigurationFactory(this),
+      new CppiaConfigurationFactory(this),
       new InterpConfigurationFactory(this),
       new BrowserConfigurationFactory(this),
       new FlashConfigurationFactory(this),

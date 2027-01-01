@@ -29,6 +29,7 @@ class Macro {
 	// to load a runtime type; haxe 5 restricts what initialization macros may
 	// touch.
 	static inline var LINE_TABLE_RESOURCE = "ijhaxe.hxcpp.debug.lineTable";
+	static inline var SCRIPT_LINE_TABLE_RESOURCE = "ijhaxe.hxcpp.debug.scriptLineTable";
 
 	public static function injectServer():Void {
 		#if macro
@@ -42,11 +43,13 @@ class Macro {
 			// so the load is deferred to onAfterInitMacros; the define above is
 			// already set by then. onAfterInitMacros exists only on 4.3+, and
 			// 4.1/4.2 still allow the direct call.
-			#if (haxe_ver >= 4.3)
-			Context.onAfterInitMacros(() -> Context.getType("ijhaxe.hxcpp.debug.Server"));
-			#else
-			Context.getType("ijhaxe.hxcpp.debug.Server");
-			#end
+			if (!Context.defined("cppia")) {
+				#if (haxe_ver >= 4.3)
+				Context.onAfterInitMacros(() -> Context.getType("ijhaxe.hxcpp.debug.Server"));
+				#else
+				Context.getType("ijhaxe.hxcpp.debug.Server");
+				#end
+			}
 
 			Context.onGenerate(bakeLineTable);
 		}
@@ -105,7 +108,8 @@ class Macro {
 			buf.add(lines.join(","));
 			buf.add("\n");
 		}
-		Context.addResource(LINE_TABLE_RESOURCE, haxe.io.Bytes.ofString(buf.toString()));
+		var resource = Context.defined("cppia") ? SCRIPT_LINE_TABLE_RESOURCE : LINE_TABLE_RESOURCE;
+		Context.addResource(resource, haxe.io.Bytes.ofString(buf.toString()));
 	}
 
 	static function collectField(field:ClassField, offsetsByFile:Map<String, Map<Int, Bool>>):Void {

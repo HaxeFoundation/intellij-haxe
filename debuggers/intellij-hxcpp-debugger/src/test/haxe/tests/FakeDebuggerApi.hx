@@ -28,6 +28,12 @@ class FakeDebuggerApi implements DebuggerApi {
 		this.handler = handler;
 	}
 
+	public var scriptLoadedHandler:Null<Void->Void> = null;
+
+	public function setScriptLoadedHandler(handler:Void->Void):Void {
+		scriptLoadedHandler = handler;
+	}
+
 	public function threads():Array<DebugThread> {
 		return cannedThreads;
 	}

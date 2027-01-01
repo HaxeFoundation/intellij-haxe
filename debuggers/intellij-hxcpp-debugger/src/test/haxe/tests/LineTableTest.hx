@@ -6,6 +6,8 @@ class LineTableTest {
 	public static function run(assert:Assert):Void {
 		parsesRowsAndAnswersMembership(assert);
 		resolvesBySuffixLikeTheRuntimeKeys(assert);
+		aFileOfTheSameNameElsewhereIsUnknown(assert);
+		newerRowsReplaceOlderOnes(assert);
 		malformedRowsAreSkipped(assert);
 	}
 
@@ -25,10 +27,20 @@ class LineTableTest {
 	}
 
 	static function resolvesBySuffixLikeTheRuntimeKeys(assert:Assert):Void {
-		// a moved checkout still matches its table entry by trailing segments
-		var lines = table().linesFor("D:/elsewhere/src/pack/Util.hx");
+		var lines = LineTable.parse("../src/pack/Util.hx|2\n").linesFor("D:/elsewhere/src/pack/Util.hx");
 		assert.isTrue(lines != null, "suffix-matched file resolves");
 		assert.isTrue(LineTable.hasLine(lines, 2), "and answers membership");
+	}
+
+	static function aFileOfTheSameNameElsewhereIsUnknown(assert:Assert):Void {
+		assert.isTrue(table().linesFor("C:/build/script/Main.hx") == null, "another folder's Main.hx has no lines here");
+	}
+
+	static function newerRowsReplaceOlderOnes(assert:Assert):Void {
+		var merged = table().withNewer(LineTable.parse("C:/build/src/Main.hx|4\n"));
+		assert.isTrue(LineTable.hasLine(merged.linesFor("C:/build/src/Main.hx"), 4), "the newer row counts");
+		assert.isTrue(!LineTable.hasLine(merged.linesFor("C:/build/src/Main.hx"), 3), "the older one is gone");
+		assert.isTrue(merged.linesFor("C:/build/src/pack/Util.hx") != null, "other files keep their rows");
 	}
 
 	static function malformedRowsAreSkipped(assert:Assert):Void {

@@ -174,6 +174,23 @@ public class ProjectXmlParserTest {
   }
 
   @Test
+  @DisplayName("collects the paths of assets, icons, templates and libraries")
+  public void collectsThePathsOfAssetsIconsTemplatesAndLibraries() {
+    List<String> paths = ProjectXmlParser.parseAssetPaths("""
+      <project>
+        <source path="src"/>
+        <assets path="img" rename="images" if="html5"/>
+        <icon path="icon.svg"/>
+        <template path="Main.java" rename="src/Main.java"/>
+        <templatePath name="templates"/>
+        <library path="hero.swf" preload="false"/>
+        <assets embed="false"/>
+      </project>
+      """);
+    assertEquals(List.of("img", "icon.svg", "Main.java", "templates", "hero.swf"), paths);
+  }
+
+  @Test
   @DisplayName("external entities are not resolved")
   public void externalEntitiesAreNotResolved() {
     HaxeBuildFileInfo info = ProjectXmlParser.parse("""

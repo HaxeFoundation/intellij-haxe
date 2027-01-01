@@ -1,22 +1,10 @@
 package com.intellij.plugins.haxe.v2.runconfig;
 
-import com.intellij.build.BuildDescriptor;
-import com.intellij.build.BuildViewManager;
-import com.intellij.build.DefaultBuildDescriptor;
-import com.intellij.build.process.BuildProcessHandler;
-import com.intellij.build.progress.BuildProgress;
-import com.intellij.build.progress.BuildProgressDescriptor;
 import com.intellij.execution.BeforeRunTask;
 import com.intellij.execution.BeforeRunTaskProvider;
-import com.intellij.execution.ExecutionException;
 import com.intellij.execution.Executor;
-import com.intellij.execution.configurations.GeneralCommandLine;
 import com.intellij.execution.configurations.RunConfiguration;
 import com.intellij.execution.executors.DefaultDebugExecutor;
-import com.intellij.execution.process.KillableColoredProcessHandler;
-import com.intellij.execution.process.ProcessEvent;
-import com.intellij.execution.process.ProcessListener;
-import com.intellij.execution.process.ProcessOutputType;
 import com.intellij.execution.runners.ExecutionEnvironment;
 import com.intellij.notification.NotificationAction;
 import com.intellij.notification.NotificationType;
@@ -55,11 +43,9 @@ import org.jetbrains.concurrency.Promise;
 import org.jetbrains.concurrency.Promises;
 
 import javax.swing.*;
-import java.io.OutputStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * Before-launch step that runs a Haxe action (a build file's compile/build command).
@@ -236,7 +222,7 @@ public final class HaxeActionBeforeRunTaskProvider extends BeforeRunTaskProvider
     String title = HaxeDebuggerBundle.message("haxe.before.run.build.title",
                                               task.getActionName(), PathUtil.getFileName(task.getBuildFilePath()));
     String workDirectory = StringUtil.notNullize(resolved.workDirectory(), StringUtil.notNullize(project.getBasePath()));
-    return runInBuildView(project, resolved.containerId(), command, workDirectory, title);
+    return HaxeBuildViewRuns.run(project, resolved.containerId(), command, workDirectory, title);
   }
 
   /** Runs the actions the task's action runs before itself, each in the Build tool window; false at the first failure or an unusable chain (notified). */
@@ -256,7 +242,7 @@ public final class HaxeActionBeforeRunTaskProvider extends BeforeRunTaskProvider
         HaxeCompileCommands.connectIfEnabled(project, resolved.containerId(), resolved.connectEligible(), resolved.command());
       String workDirectory = StringUtil.notNullize(resolved.workDirectory(), StringUtil.notNullize(project.getBasePath()));
       String title = HaxeDebuggerBundle.message("haxe.before.run.build.title", action.name(), fileName);
-      if (!runInBuildView(project, resolved.containerId(), command, workDirectory, title)) return false;
+      if (!HaxeBuildViewRuns.run(project, resolved.containerId(), command, workDirectory, title)) return false;
     }
     return true;
   }
@@ -325,122 +311,6 @@ public final class HaxeActionBeforeRunTaskProvider extends BeforeRunTaskProvider
       }
     }
     return HaxeCompileCommands.connectIfEnabled(project, resolved.containerId(), resolved.connectEligible(), command);
-  }
-
-  /**
-   * Runs the compile with its output streamed into the Build tool window
-   * (activated on start) - it runs before the launch, and without visible
-   * output a native build's minutes of compilation look like a hang.
-   */
-  private static boolean runInBuildView(@NotNull Project project,
-                                        @NotNull String containerId,
-                                        @NotNull List<String> command,
-                                        @NotNull String workDirectory,
-                                        @NotNull String title) {
-    KillableColoredProcessHandler handler;
-    try {
-      GeneralCommandLine commandLine = HaxeToolCommandLines.interactive(project, containerId, command, workDirectory);
-      handler = new KillableColoredProcessHandler(commandLine);
-    }
-    catch (ExecutionException e) {
-      notifyFailure(project, StringUtil.notNullize(e.getMessage()));
-      return false;
-    }
-
-    BuildProgress<BuildProgressDescriptor> progress = BuildViewManager.createBuildProgress(project);
-    // the root progress takes its id FROM the descriptor - progress.getId()
-    // asserts before start(), so the build id must be our own object
-    DefaultBuildDescriptor buildDescriptor =
-      new DefaultBuildDescriptor(new Object(), title, workDirectory, System.currentTimeMillis());
-    buildDescriptor.setActivateToolWindowWhenAdded(true);
-    // surfacing the compile as the build's process handler enables the Build
-    // view's Stop action - the escape hatch when a compile hangs (e.g. on a
-    // wedged compilation server connection), hence the hard kill below
-    buildDescriptor.withProcessHandler(new CompileProcessHandler(handler, title), null);
-    progress.start(descriptorFor(title, buildDescriptor));
-
-    // the process handler announces the command line as its first output -
-    // printing it manually doubles the line
-    handler.addProcessListener(new ProcessListener() {
-      @Override
-      public void onTextAvailable(@NotNull ProcessEvent event, @NotNull Key outputType) {
-        ProcessOutputType type = outputType instanceof ProcessOutputType outputKind ? outputKind : ProcessOutputType.STDOUT;
-        progress.output(event.getText(), type);
-      }
-    });
-    handler.startNotify();
-    // a cancelled wait (the launch's progress cancelled) must not leave the compiler running
-    if (!handler.waitFor()) {
-      handler.killProcess();
-    }
-    int exitCode = Objects.requireNonNullElse(handler.getExitCode(), -1);
-    if (exitCode != 0) {
-      String failure = HaxeDebuggerBundle.message("haxe.before.run.failed", String.valueOf(exitCode));
-      progress.fail(System.currentTimeMillis(), failure);
-      return false;
-    }
-    progress.finish();
-    return true;
-  }
-
-  /** Adapts the compiler process to the Build view: its Stop action kills the underlying process outright. */
-  private static final class CompileProcessHandler extends BuildProcessHandler {
-    private final KillableColoredProcessHandler delegate;
-    private final String executionName;
-
-    CompileProcessHandler(@NotNull KillableColoredProcessHandler delegate, @NotNull String executionName) {
-      this.delegate = delegate;
-      this.executionName = executionName;
-      delegate.addProcessListener(new ProcessListener() {
-        @Override
-        public void processTerminated(@NotNull ProcessEvent event) {
-          notifyProcessTerminated(event.getExitCode());
-        }
-      });
-    }
-
-    @Override
-    public String getExecutionName() {
-      return executionName;
-    }
-
-    @Override
-    protected void destroyProcessImpl() {
-      delegate.killProcess();
-    }
-
-    @Override
-    protected void detachProcessImpl() {
-      delegate.detachProcess();
-      notifyProcessDetached();
-    }
-
-    @Override
-    public boolean detachIsDefault() {
-      return false;
-    }
-
-    /** Console input reaches the compiler's stdin, so prompts can be answered. */
-    @Override
-    public @Nullable OutputStream getProcessInput() {
-      return delegate.getProcessInput();
-    }
-  }
-
-  @NotNull
-  private static BuildProgressDescriptor descriptorFor(@NotNull String title,
-                                                       @NotNull DefaultBuildDescriptor buildDescriptor) {
-    return new BuildProgressDescriptor() {
-      @Override
-      public @NotNull String getTitle() {
-        return title;
-      }
-
-      @Override
-      public @NotNull BuildDescriptor getBuildDescriptor() {
-        return buildDescriptor;
-      }
-    };
   }
 
   /** The compile command; a section-scoped suite run narrows it to the selected section, template compiles keep it whole. */
@@ -585,7 +455,7 @@ public final class HaxeActionBeforeRunTaskProvider extends BeforeRunTaskProvider
    * action fetches the lib (published on lib.haxe.org). True when the
    * additions need no server lib or it is already present.
    */
-  private static boolean ensureHxcppDebugServerInstalled(@NotNull Project project,
+  static boolean ensureHxcppDebugServerInstalled(@NotNull Project project,
                                                          @NotNull List<String> additions,
                                                          @NotNull Debugger debugger) {
     String serverLib = debugger.hxcppServerLib();
@@ -620,7 +490,7 @@ public final class HaxeActionBeforeRunTaskProvider extends BeforeRunTaskProvider
     HaxeCommandNotifications.notify(project, message, NotificationType.INFORMATION);
   }
 
-  private static void notifyFailure(@NotNull Project project, @NotNull String message) {
+  static void notifyFailure(@NotNull Project project, @NotNull String message) {
     String title = HaxeDebuggerBundle.message("haxe.before.run.name");
     HaxeCommandNotifications.notify(project, title, message, NotificationType.ERROR);
   }

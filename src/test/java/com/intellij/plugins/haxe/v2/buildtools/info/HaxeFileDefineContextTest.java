@@ -14,6 +14,7 @@ import com.intellij.plugins.haxe.v2.buildtools.HaxeBuildEventListener;
 import com.intellij.plugins.haxe.v2.buildtools.HaxeContainers;
 import com.intellij.plugins.haxe.v2.buildtools.libraries.HaxeLibraryDefinesStore;
 import com.intellij.plugins.haxe.v2.buildtools.settings.HaxeActiveBuildFileStore;
+import com.intellij.plugins.haxe.v2.buildtools.settings.HaxeEnvironmentStore;
 import com.intellij.plugins.haxe.v2.buildtools.settings.HaxeIdeOverridesStore;
 import com.intellij.plugins.haxe.v2.buildtools.settings.HaxeResolveContextStore;
 import com.intellij.psi.PsiElement;
@@ -233,6 +234,29 @@ public class HaxeFileDefineContextTest extends HaxeCodeInsightFixtureTestCase {
 
     awaitBranchLive(cppMain, "foo = true", "cpp.hxml's IDE define foo must reach CppMain");
     assertFalse(branchLive(psiFile(webMain), "foo = true"), "web.hxml has no IDE define: WebMain keeps its foo branch dead");
+  }
+
+  @Test
+  @DisplayName("the Build command's defines reach the build it names")
+  public void testTheBuildCommandsDefinesReachTheBuildItNames() {
+    VirtualFile web = myFixture.addFileToProject("web.hxml", WEB_HXML_SOURCE).getVirtualFile();
+    VirtualFile cpp = myFixture.addFileToProject("cpp.hxml", CPP_HXML_SOURCE).getVirtualFile();
+    VirtualFile cppMain = myFixture.addFileToProject("src/CppMain.hx", FOO_GATED_SOURCE.formatted("CppMain")).getVirtualFile();
+    myFixture.openFileInEditor(cppMain);
+    assertFalse(branchLive(psiFile(cppMain), "foo = true"), "no foo define yet");
+
+    String containerId = HaxeContainers.containerIdFor(getProject(), cpp);
+    HaxeEnvironmentStore.CompileCommand command = new HaxeEnvironmentStore.CompileCommand(cpp.getPath(), null, "-clean -Dfoo -D level=3");
+    HaxeEnvironmentStore.getInstance(getProject()).setCompileCommand(containerId, command);
+
+    awaitBranchLive(cppMain, "foo = true", "the Build command of cpp.hxml passes -Dfoo");
+    HaxeDefineContextService defineContext = HaxeDefineContextService.getInstance(getProject());
+    Map<String, String> cppDefines = defineContext.definesFor(cpp);
+    Map<String, String> webDefines = defineContext.definesFor(web);
+    assertNotNull(cppDefines);
+    assertNotNull(webDefines);
+    assertEquals("3", cppDefines.get("level"));
+    assertFalse(webDefines.containsKey("foo"), "the command does not build web.hxml");
   }
 
   @Test

@@ -20,6 +20,7 @@ package ijhaxe.hxcpp.debug.breakpoints;
 class LineTable {
 	/** The resource name; Macro.LINE_TABLE_RESOURCE must spell it the same. **/
 	public static inline var RESOURCE_NAME = "ijhaxe.hxcpp.debug.lineTable";
+	static inline var SCRIPT_RESOURCE_NAME = "ijhaxe.hxcpp.debug.scriptLineTable";
 
 	// table file path -> sorted executable lines
 	final linesByFile:Map<String, Array<Int>>;
@@ -33,7 +34,15 @@ class LineTable {
 
 	/** The table compiled into this binary, or null when it has none. **/
 	public static function fromResource():Null<LineTable> {
-		var text = haxe.Resource.getString(RESOURCE_NAME);
+		return fromResourceNamed(RESOURCE_NAME);
+	}
+
+	public static function fromLoadedScript():Null<LineTable> {
+		return fromResourceNamed(SCRIPT_RESOURCE_NAME);
+	}
+
+	static function fromResourceNamed(name:String):Null<LineTable> {
+		var text = haxe.Resource.getString(name);
 		return text == null ? null : parse(text);
 	}
 
@@ -58,14 +67,25 @@ class LineTable {
 		return new LineTable(linesByFile);
 	}
 
+	public function withNewer(newer:Null<LineTable>):LineTable {
+		if (newer == null) {
+			return this;
+		}
+		var merged = linesByFile.copy();
+		for (file => lines in newer.linesByFile) {
+			merged.set(file, lines);
+		}
+		return new LineTable(merged);
+	}
+
 	/**
-		The executable lines of the table file that best matches `sourcePath`,
-		using the same suffix matching as for the runtime file keys. Null when
-		the table knows no such file; the caller then checks only the file.
+		The executable lines of the file the program was compiled from as
+		`compiledPath`. Null when the table knows no such file; the caller then
+		checks only the file.
 	**/
-	public function linesFor(sourcePath:String):Null<Array<Int>> {
-		var file = matcher.resolve(sourcePath);
-		return file == null ? null : linesByFile.get(file);
+	public function linesFor(compiledPath:String):Null<Array<Int>> {
+		var file = matcher.resolve(compiledPath);
+		return file != null && FileMatcher.sameFile(file, compiledPath) ? linesByFile.get(file) : null;
 	}
 
 	/** True when sorted `lines` contains `line` (binary search). **/

@@ -105,6 +105,16 @@ public class HxmlFileParserTest {
   }
 
   @Test
+  @DisplayName("defines among command line arguments are read in both spellings")
+  public void definesAmongCommandLineArgumentsAreReadInBothSpellings() {
+    List<String> arguments = List.of("-clean", "-Dattached", "-Dvalue=a=b", "-D", "split", "--define", "long=1", "--app-path=out", "-D");
+
+    List<HaxeDefine> expected = List.of(new HaxeDefine("attached", null), new HaxeDefine("value", "a=b"),
+                                        new HaxeDefine("split", null), new HaxeDefine("long", "1"));
+    assertEquals(expected, HxmlFileParser.definesAmong(arguments));
+  }
+
+  @Test
   @DisplayName("custom target surfaces as the defines the compiler sets")
   public void customTargetSurfacesAsTheDefinesTheCompilerSets() {
     HaxeBuildFileInfo bare = HxmlFileParser.parse("--custom-target go");

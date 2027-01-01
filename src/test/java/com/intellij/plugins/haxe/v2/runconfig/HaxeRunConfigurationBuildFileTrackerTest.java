@@ -9,6 +9,8 @@ import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.plugins.haxe.HaxeLightFixtureTestCase;
 import com.intellij.plugins.haxe.runner.HaxeRunConfigurationType;
+import com.intellij.plugins.haxe.runner.debugger.hxcpp.cppia.CppiaConfigurationFactory;
+import com.intellij.plugins.haxe.runner.debugger.hxcpp.cppia.CppiaRunConfiguration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -64,6 +66,24 @@ public class HaxeRunConfigurationBuildFileTrackerTest extends HaxeLightFixtureTe
     WriteAction.runAndWait(() -> buildFile.getParent().move(this, target));
 
     assertEquals(buildFile.getPath(), configuration.getBuildFilePath());
+  }
+
+  @Test
+  @DisplayName("renaming a cppia script's hxml carries the configuration")
+  public void testRenamingACppiaScriptsHxmlCarriesTheConfiguration() throws IOException {
+    VirtualFile host = myFixture.addFileToProject("app/host.hxml", "-main Host").getVirtualFile();
+    VirtualFile script = myFixture.addFileToProject("app/script.hxml", "-main Script").getVirtualFile();
+    RunManager runManager = RunManager.getInstance(getProject());
+    settings = runManager.createConfiguration("cppia", HaxeRunConfigurationType.getInstance().getFactory(CppiaConfigurationFactory.class));
+    CppiaRunConfiguration configuration = (CppiaRunConfiguration)settings.getConfiguration();
+    configuration.setHostBuildFilePath(host.getPath());
+    configuration.setScriptBuildFilePath(script.getPath());
+    runManager.addConfiguration(settings);
+
+    WriteAction.runAndWait(() -> script.rename(this, "level.hxml"));
+
+    assertEquals(script.getPath(), configuration.getScriptBuildFilePath());
+    assertEquals(host.getPath(), configuration.getHostBuildFilePath());
   }
 
   private HaxeActionRunConfiguration addActionConfiguration(String buildFilePath) {
