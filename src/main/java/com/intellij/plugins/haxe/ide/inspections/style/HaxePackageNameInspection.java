@@ -17,6 +17,9 @@ import com.intellij.plugins.haxe.util.PsiFileUtils;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFileSystemItem;
+import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.plugins.haxe.v2.buildtools.context.HaxeResolveContexts;
 import org.apache.commons.lang3.StringUtils;
 import java.util.List;
 import com.intellij.plugins.haxe.ide.inspections.HaxeInspection;
@@ -36,13 +39,6 @@ public class HaxePackageNameInspection extends HaxeInspection {
 
     final HaxeReferenceExpression expression = element.getReferenceExpression();
     String packageName = (expression != null) ? expression.getText() : "";
-    PsiDirectory fileDirectory = file.getParent();
-    if (fileDirectory == null) return;
-    List<PsiFileSystemItem> fileRange = PsiFileUtils.getRange(PsiFileUtils.findRoot(fileDirectory), fileDirectory);
-    fileRange.remove(0);
-    String actualPath = PsiFileUtils.getListPath(fileRange);
-    final String actualPackage = actualPath.replace('/', '.');
-
     for (String packagePart : StringUtils.split(packageName, '.')) {
       if (!packagePart.substring(0, 1).toLowerCase().equals(packagePart.substring(0, 1))) {
         String errorMessage = HaxeBundle.message("haxe.semantic.package.name.must.start.with.lower.case", packagePart);
@@ -50,7 +46,16 @@ public class HaxePackageNameInspection extends HaxeInspection {
       }
     }
 
-    if (!packageName.equals(actualPackage)) {
+    PsiDirectory fileDirectory = file.getParent();
+    if (fileDirectory == null) return;
+    PsiFileSystemItem root = PsiFileUtils.findRoot(fileDirectory);
+    if (root == null) return;
+    List<PsiFileSystemItem> fileRange = PsiFileUtils.getRange(root, fileDirectory);
+    fileRange.remove(0);
+    String actualPath = PsiFileUtils.getListPath(fileRange);
+    final String actualPackage = actualPath.replace('/', '.');
+
+    if (!packageName.equals(actualPackage) && !startsAtClassPath(fileDirectory, packageName)) {
       reporter.problem(HighlightSeverity.ERROR, HaxeBundle.message("haxe.semantic.invalid.package.name", packageName, actualPackage))
         .range(element)
         .withFix(
@@ -74,6 +79,16 @@ public class HaxePackageNameInspection extends HaxeInspection {
         )
         .create();
     }
+  }
+
+  private static boolean startsAtClassPath(@NotNull PsiDirectory directory, @NotNull String packageName) {
+    VirtualFile root = directory.getVirtualFile();
+    List<String> packages = StringUtil.split(packageName, ".");
+    for (int i = packages.size() - 1; i >= 0; i--) {
+      if (root == null || !root.getName().equals(packages.get(i))) return false;
+      root = root.getParent();
+    }
+    return root != null && HaxeResolveContexts.getInstance(directory.getProject()).isClassPath(root);
   }
 
 }
