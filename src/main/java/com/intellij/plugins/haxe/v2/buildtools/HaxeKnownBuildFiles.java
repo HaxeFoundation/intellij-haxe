@@ -52,7 +52,7 @@ public final class HaxeKnownBuildFiles {
   @NotNull
   public static List<HaxeBuildFile> all(@NotNull Project project) {
     Map<String, HaxeBuildFile> byPath = new LinkedHashMap<>();
-    for (Module module : ModuleManager.getInstance(project).getModules()) {
+    for (Module module : HaxeContainers.modules(project)) {
       for (HaxeBuildFile buildFile : forModule(project, module)) {
         byPath.putIfAbsent(buildFile.file().getPath(), buildFile);
       }

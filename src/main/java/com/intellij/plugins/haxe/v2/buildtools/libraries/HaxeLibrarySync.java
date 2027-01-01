@@ -19,7 +19,6 @@ import com.intellij.plugins.haxe.v2.buildtools.classpaths.HaxeExternalClasspaths
 import java.nio.file.Path;
 import com.intellij.plugins.haxe.v2.buildtools.info.HaxeEffectiveBuildFileInfo;
 import com.intellij.openapi.module.Module;
-import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.Task;
 import com.intellij.openapi.project.Project;
@@ -103,7 +102,7 @@ public final class HaxeLibrarySync {
   /** {@link #managedLibraryRoot(Module, String)} of the first module that has one. Call under a read lock. */
   @Nullable
   public static VirtualFile managedLibraryRoot(@NotNull Project project, @NotNull String libraryName) {
-    for (Module module : ModuleManager.getInstance(project).getModules()) {
+    for (Module module : HaxeContainers.modules(project)) {
       VirtualFile root = managedLibraryRoot(module, libraryName);
       if (root != null) return root;
     }
@@ -207,7 +206,7 @@ public final class HaxeLibrarySync {
   @NotNull
   static Collected collect(@NotNull Project project) {
     Collected collected = new Collected(new LinkedHashMap<>(), new LinkedHashMap<>());
-    for (Module module : ModuleManager.getInstance(project).getModules()) {
+    for (Module module : HaxeContainers.modules(project)) {
       if (legacyEngineOwns(project, module)) {
         collected.dependencies().put(module, List.of());
         continue;
