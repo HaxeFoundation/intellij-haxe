@@ -8,6 +8,7 @@ import com.intellij.plugins.haxe.model.HaxeClassModel;
 import com.intellij.plugins.haxe.model.HaxeMethodModel;
 import com.intellij.plugins.haxe.v2.buildtools.HaxeMainClasses;
 import com.intellij.plugins.haxe.v2.display.HaxeUsageSearch;
+import com.intellij.plugins.haxe.v2.testing.HaxeTestFrameworks;
 import com.intellij.psi.*;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.search.SearchScope;
@@ -44,6 +45,8 @@ public class HaxeUnusedMethodInspection extends LocalInspectionTool {
                 if (HaxeUsageSearch.metadataKeepsAlive(methodDeclaration)) return;
                 if (isGetterOrSetter(methodDeclaration)) return;
                 if (isProgramEntryPoint(methodDeclaration)) return;
+                if (isClassInitializer(methodDeclaration)) return;
+                if (HaxeTestFrameworks.isCalledByFramework(methodDeclaration)) return;
                 Collection<PsiReference> references;
                 //  if constructor also check new expressions
                 //  NOTE: new expressions are HaxeReference so maybe we could add them
@@ -105,6 +108,10 @@ public class HaxeUnusedMethodInspection extends LocalInspectionTool {
         if (!methodDeclaration.getModel().isStaticMain()) return false;
         HaxeClass declaringClass = PsiTreeUtil.getParentOfType(methodDeclaration, HaxeClass.class);
         return declaringClass != null && HaxeMainClasses.isEntryClass(declaringClass);
+    }
+
+    private static boolean isClassInitializer(@NotNull HaxeMethodDeclaration methodDeclaration) {
+        return methodDeclaration.isStatic() && "__init__".equals(methodDeclaration.getName());
     }
 
     private static boolean isGetterOrSetter(@NotNull HaxeMethodDeclaration methodDeclaration) {
