@@ -27,6 +27,7 @@ import com.intellij.codeInsight.daemon.LineMarkerProvider;
 import com.intellij.icons.AllIcons;
 import com.intellij.openapi.editor.markup.GutterIconRenderer;
 import com.intellij.plugins.haxe.HaxeComponentType;
+import com.intellij.plugins.haxe.ide.annotator.semantics.AnnotatorUtil;
 import com.intellij.plugins.haxe.lang.psi.indexes.utils.HaxeInheritanceDefinitionsUtil;
 import com.intellij.plugins.haxe.lang.psi.*;
 import com.intellij.plugins.haxe.util.HaxeResolveUtil;
@@ -68,7 +69,9 @@ public abstract class HaxeLineMarkerProviderNS implements LineMarkerProvider {
     private static void collectRecursionMarkers(Collection<? super LineMarkerInfo<?>> result, HaxeCallExpression callExpression) {
         HaxeMethod parentMethod = PsiTreeUtil.getParentOfType(callExpression, HaxeMethod.class);
         if (parentMethod != null) {
-            if (callExpression.getExpression() instanceof HaxeReferenceExpression referenceExpression) {
+            if (callExpression.getExpression() instanceof HaxeReferenceExpression referenceExpression
+                && referenceExpression.getIdentifier().textMatches(parentMethod.getName())
+                && !AnnotatorUtil.isInInactiveBranch(callExpression)) {
                 PsiElement resolve = referenceExpression.resolve();
                 if (resolve == parentMethod) {
                     PsiElement psiElement = referenceExpression.getIdentifier().getFirstChild();

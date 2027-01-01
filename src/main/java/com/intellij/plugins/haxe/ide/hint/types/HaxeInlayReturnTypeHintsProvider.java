@@ -24,7 +24,7 @@ public class HaxeInlayReturnTypeHintsProvider implements InlayHintsProvider {
   private static class TypeCollector extends HaxeSharedBypassCollector {
 
     @Override
-    public void collectFromElement(@NotNull PsiElement element, @NotNull InlayTreeSink sink) {
+    protected void collectHints(@NotNull PsiElement element, @NotNull InlayTreeSink sink) {
       if (element instanceof HaxeMethodDeclaration fieldDeclaration) {
         handleMethodDeclarationHints(sink, fieldDeclaration);
       }else if (element instanceof HaxeLocalFunctionDeclaration functionDeclaration) {

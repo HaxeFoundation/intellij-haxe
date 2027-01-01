@@ -22,6 +22,12 @@ public class HaxeLocalVarInlayTest extends HaxeInlayTestBase {
   }
 
   @Test
+  @DisplayName("no hints in inactive code")
+  public void testInactiveCodeHints() throws Exception {
+    doTest(hintsProvider);
+  }
+
+  @Test
   @DisplayName("complex var hints")
   public void testComplexVarHints() throws Exception {
     doTest(hintsProvider);
