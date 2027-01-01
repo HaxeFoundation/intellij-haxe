@@ -71,6 +71,25 @@ public class ProjectXmlParserTest {
   }
 
   @Test
+  @DisplayName("a double hyphen in a comment keeps the parse going")
+  public void aDoubleHyphenInACommentKeepsTheParseGoing() {
+    String content = """
+      <project>
+        <source path="first"/>
+        <!-- lime passes --remap flash:openfl itself -->
+        <source path="src"/>
+        <haxelib name="openfl"/>
+      </project>
+      """;
+
+    HaxeBuildFileInfo info = ProjectXmlParser.parse(content);
+
+    assertEquals(List.of("first", "src"), info.classpaths());
+    assertEquals(List.of(new HaxeLibDependency("openfl", null)), info.libraries());
+    assertTrue(ProjectXmlParser.parseShape(content).isOpenfl());
+  }
+
+  @Test
   @DisplayName("an undeclared element prefix keeps the parse going")
   public void testAnUndeclaredElementPrefixKeepsTheParseGoing() {
     HaxeBuildFileInfo info = withIdeStaxParser(() -> ProjectXmlParser.parse("""

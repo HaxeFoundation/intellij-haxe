@@ -14,13 +14,16 @@ import java.util.regex.Pattern;
  */
 final class ProjectXmlEscaping {
 
+  private static final String COMMENT_OPEN = "<!--";
+  private static final String COMMENT_CLOSE = "-->";
+
   /** A stretch the escaping copies as it is, from its opening to its closing marker. */
   private record Verbatim(@NotNull String open, @NotNull String close) {
   }
 
   // the comment and CDATA openers come before the declaration's: all three start with "<!"
   private static final List<Verbatim> VERBATIM_SECTIONS = List.of(
-    new Verbatim("<!--", "-->"),
+    new Verbatim(COMMENT_OPEN, COMMENT_CLOSE),
     new Verbatim("<![CDATA[", "]]>"),
     new Verbatim("<?", "?>"),
     new Verbatim("<!", ">"));
@@ -31,9 +34,9 @@ final class ProjectXmlEscaping {
   private ProjectXmlEscaping() {
   }
 
-  /** The text with every {@code <} and bare {@code &} inside an attribute value escaped; comments, CDATA and declarations stay as they are. */
+  /** The text with every {@code <} and bare {@code &} inside an attribute value escaped, and every hyphen inside a comment blanked; CDATA and declarations stay as they are. */
   @NotNull
-  static String escapeAttributeValues(@NotNull String xml) {
+  static String escape(@NotNull String xml) {
     StringBuilder escaped = new StringBuilder(xml.length() + 16);
     boolean inTag = false;
     char quote = 0;
@@ -55,7 +58,7 @@ final class ProjectXmlEscaping {
       }
       int verbatimEnd = verbatimEnd(xml, index);
       if (verbatimEnd > index) {
-        escaped.append(xml, index, verbatimEnd);
+        appendVerbatim(xml.substring(index, verbatimEnd), escaped);
         index = verbatimEnd;
         continue;
       }
@@ -64,6 +67,17 @@ final class ProjectXmlEscaping {
       index++;
     }
     return escaped.toString();
+  }
+
+  private static void appendVerbatim(@NotNull String section, @NotNull StringBuilder escaped) {
+    boolean closedComment = section.startsWith(COMMENT_OPEN)
+                            && section.indexOf(COMMENT_CLOSE, COMMENT_OPEN.length()) == section.length() - COMMENT_CLOSE.length();
+    if (!closedComment) {
+      escaped.append(section);
+      return;
+    }
+    String content = section.substring(COMMENT_OPEN.length(), section.length() - COMMENT_CLOSE.length());
+    escaped.append(COMMENT_OPEN).append(content.replace('-', ' ')).append(COMMENT_CLOSE);
   }
 
   private static void appendValueCharacter(@NotNull String xml, int index, @NotNull StringBuilder escaped) {

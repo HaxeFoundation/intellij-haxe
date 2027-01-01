@@ -22,12 +22,16 @@ public class ProjectXmlEscapingTest {
     arguments("<log value=\"&lt;a&gt; &#60; it's\"/>", "<log value=\"&lt;a&gt; &#60; it's\"/>"),
     // only attribute values change
     arguments("<!-- if=\"a < b\" --><a>x</a>", "<!-- if=\"a < b\" --><a>x</a>"),
+    arguments("<!-- pass --remap --><a b=\"--c\"/>", "<!-- pass   remap --><a b=\"--c\"/>"),
+    arguments("<!---- a ---><a/>", "<!--   a  --><a/>"),
+    arguments("<a/><!-->", "<a/><!-->"),
+    arguments("<a/><!--->", "<a/><!--->"),
     arguments("<?xml version=\"1.0\"?><a b=\"c\"/>", "<?xml version=\"1.0\"?><a b=\"c\"/>"));
 
   @ParameterizedTest(name = "{0}")
   @FieldSource("ESCAPES")
-  @DisplayName("escapes what xml forbids in attribute values")
-  public void escapesWhatXmlForbidsInAttributeValues(String text, String escaped) {
-    assertEquals(escaped, ProjectXmlEscaping.escapeAttributeValues(text));
+  @DisplayName("escapes what xml forbids")
+  public void escapesWhatXmlForbids(String text, String escaped) {
+    assertEquals(escaped, ProjectXmlEscaping.escape(text));
   }
 }
