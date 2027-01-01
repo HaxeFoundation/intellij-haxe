@@ -112,6 +112,22 @@ public class HaxeExpressionUtil {
            || parent instanceof HaxePrefixExpression;
   }
 
+  @Nullable
+  public static HaxeExpression unwrapUncheckedCasts(@Nullable HaxeExpression expression) {
+    HaxeExpression value = expression;
+    while (true) {
+      HaxeExpression operand = switch (value) {
+        case HaxeParenthesizedExpression parenthesized when parenthesized.getTypeCheckExpr() != null -> parenthesized.getTypeCheckExpr();
+        case HaxeParenthesizedExpression parenthesized -> parenthesized.getExpression();
+        case HaxeUnsafeCastExpression cast -> cast.getExpression();
+        case HaxeTypeCheckExpr typeCheck -> typeCheck.getExpression();
+        case null, default -> null;
+      };
+      if (operand == null) return value;
+      value = operand;
+    }
+  }
+
   /**
    * Determine if an expression is a constant expression eligible to be used as the
    * right-hand-side of a "static inline var", such that the compiler will consider

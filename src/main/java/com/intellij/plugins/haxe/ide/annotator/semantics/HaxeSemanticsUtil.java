@@ -4,6 +4,7 @@ import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.plugins.haxe.HaxeBundle;
 import com.intellij.plugins.haxe.ide.annotator.HaxeProblemReporter;
 import com.intellij.plugins.haxe.lang.psi.*;
+import com.intellij.plugins.haxe.lang.util.HaxeExpressionUtil;
 import com.intellij.plugins.haxe.model.HaxeAbstractClassModel;
 import com.intellij.plugins.haxe.model.HaxeEnumModel;
 import com.intellij.plugins.haxe.model.evaluator.assign.AssignExplanation;
@@ -87,12 +88,16 @@ public class HaxeSemanticsUtil {
     }
 
     private static boolean isConstant(ResultHolder initType, HaxeVarInit initExpression) {
-      SpecificTypeReference specificTypeReference = initType.getType();
+      HaxeExpression declared = initExpression.getExpression();
+      HaxeExpression expression = HaxeExpressionUtil.unwrapUncheckedCasts(declared);
+      SpecificTypeReference specificTypeReference = expression == declared
+                                                    ? initType.getType()
+                                                    : HaxeTypeResolver.getPsiElementType(expression, initExpression, null).getType();
 
       if (specificTypeReference.isEnumValue()) {
         return true; // enum values are constants
       }
-      if (initExpression.getExpression() instanceof HaxeReference reference) {
+      if (expression instanceof HaxeReference reference) {
         PsiElement resolve = reference.resolve();
         if (resolve instanceof  HaxeFieldDeclaration fieldDeclaration) {
           if(fieldDeclaration.getModel()!= null  ) {
@@ -115,6 +120,9 @@ public class HaxeSemanticsUtil {
           //return canBeConstant && init.getType().getConstant() != null;
         }
       }
+      if (expression instanceof HaxeTernaryExpression) return true;
+      boolean isOperation = expression instanceof HaxeBinaryExpression || expression instanceof HaxeUnaryExpression;
+      if (isOperation && !specificTypeReference.isString()) return true;
       return specificTypeReference.getConstant() != null;
     }
 
@@ -138,6 +146,7 @@ public class HaxeSemanticsUtil {
   }
 
     public static void checkNullAssignForNonNullableType(HaxeProblemReporter reporter, HaxeVarInit initExpression, HaxeTypeTag tag, ResultHolder initType, ResultHolder varType) {
+        if (tag.getParent() instanceof HaxeParameter) return;
         if (initType.getConstant() instanceof HaxeNull && initExpression.getExpression() != null) {
             if(varType.getType() instanceof SpecificHaxeClassReference classReference && classReference.isNotNullMeta()) {
                 String typePresentationString = varType.toPresentationString();

@@ -13,8 +13,8 @@ import com.intellij.plugins.haxe.model.*;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.util.PsiTreeUtil;
-import java.util.Collection;
 import com.intellij.plugins.haxe.ide.inspections.HaxeInspection;
+import com.intellij.plugins.haxe.lang.util.HaxeExpressionUtil;
 
 /** Parameter default values must be constant and match the declared type. */
 public class HaxeParameterInitializerTypeInspection extends HaxeInspection {
@@ -47,21 +47,21 @@ public class HaxeParameterInitializerTypeInspection extends HaxeInspection {
         || expression instanceof HaxeObjectLiteral) {
       annotateNotConstant(expression, reporter);
 
-    } else if (expression instanceof HaxeCallExpression ) {
+    } else if (expression instanceof HaxeCallExpression
+               || expression instanceof HaxeFunctionLiteral
+               || expression instanceof HaxeSwitchStatement
+               || expression instanceof HaxeValueExpression value && value.getSwitchStatement() != null
+               || isInterpolated(expression)) {
       annotateNotConstant(expression, reporter);
 
-    } else if (expression instanceof HaxeParenthesizedExpression parenthesizedExpression) {
-      Collection<HaxeExpression> children = PsiTreeUtil.findChildrenOfAnyType(parenthesizedExpression,
-              HaxeParenthesizedExpression.class,
-              HaxeReferenceExpression.class,
-              HaxeArrayLiteral.class,
-              HaxeMapLiteral.class,
-              HaxeObjectLiteral.class);
+    } else if (expression instanceof HaxeParenthesizedExpression || expression instanceof HaxeUnsafeCastExpression) {
+      HaxeExpression value = HaxeExpressionUtil.unwrapUncheckedCasts((HaxeExpression)expression);
+      if (value != expression) checkConstExpression(reporter, value);
 
-      for (HaxeExpression haxeExpression : children) {
-        checkConstExpression(reporter, haxeExpression);
+    } else if (isOperation(expression)) {
+      for (HaxeExpression operand : PsiTreeUtil.getChildrenOfTypeAsList(expression, HaxeExpression.class)) {
+        checkConstExpression(reporter, operand);
       }
-
 
     } else if (expression instanceof HaxeReferenceExpression referenceExpression) {
       PsiElement resolve = referenceExpression.resolve();
@@ -77,6 +77,15 @@ public class HaxeParameterInitializerTypeInspection extends HaxeInspection {
       }
       annotateNotConstant(expression, reporter);
     }
+  }
+  private static boolean isInterpolated(PsiElement expression) {
+    return expression instanceof HaxeStringLiteralExpression literal
+           && (!literal.getShortTemplateEntryList().isEmpty() || !literal.getLongTemplateEntryList().isEmpty());
+  }
+  private static boolean isOperation(PsiElement expression) {
+    return expression instanceof HaxeBinaryExpression
+           || expression instanceof HaxeUnaryExpression
+           || expression instanceof HaxeTernaryExpression;
   }
   private static void annotateNotConstant(PsiElement element, HaxeProblemReporter reporter) {
     reporter.problem(HighlightSeverity.ERROR, HaxeBundle.message("haxe.semantic.default.argument.value.should.be.constant"))
