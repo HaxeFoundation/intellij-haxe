@@ -1127,6 +1127,13 @@ public class HaxeSemanticAnnotatorTest extends HaxeSemanticAnnotatorTestBase {
     }
 
     @Test
+    @DisplayName("unify subclasses of a generic class")
+    public void testUnifySubclassesOfGeneric() throws Exception {
+      myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
+      doTestNoFixWithWarnings();
+    }
+
+    @Test
     @DisplayName("parameterized functions")
     public void testParameterizedFunctions() throws Exception {
       doTestNoFixWithWarnings();

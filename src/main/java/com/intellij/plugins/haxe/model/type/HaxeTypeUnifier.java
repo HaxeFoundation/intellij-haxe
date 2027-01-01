@@ -234,7 +234,7 @@ public class HaxeTypeUnifier {
     for (HaxeClassModel type : atypes) {
       if (btypes.contains(type)) {
         // @TODO: generics
-        if (specificsA.length == 0 && specificsB.length == 0) {
+        if (specificsA.length == 0 && specificsB.length == 0 && !type.haxeClass.isGeneric()) {
           return SpecificHaxeClassReference.withoutGenerics(new HaxeClassReference(type, context));
         }else{
           ResultHolder unifyType = type.getInstanceType();
