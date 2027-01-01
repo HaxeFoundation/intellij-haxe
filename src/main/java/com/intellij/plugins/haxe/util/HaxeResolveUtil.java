@@ -47,6 +47,8 @@ import com.intellij.plugins.haxe.model.evaluator.HaxeExpressionEvaluator;
 import com.intellij.plugins.haxe.model.evaluator.HaxeExpressionEvaluatorContext;
 import com.intellij.plugins.haxe.model.evaluator.HaxePatternMatchedType;
 import com.intellij.plugins.haxe.model.type.*;
+import com.intellij.plugins.haxe.v2.buildtools.classpaths.HaxeExternalClasspaths;
+import com.intellij.plugins.haxe.v2.buildtools.info.HaxeDefineContextService;
 import com.intellij.psi.*;
 import com.intellij.psi.impl.source.tree.LeafPsiElement;
 import com.intellij.psi.search.GlobalSearchScope;
@@ -323,7 +325,11 @@ public class HaxeResolveUtil {
       return GlobalSearchScope.allScope(project);
     }
     final Module module = HaxeProjectModel.moduleOf(context);
-    return module != null ? GlobalSearchScope.moduleWithDependenciesAndLibrariesScope(module) : GlobalSearchScope.allScope(project);
+    if (module == null) return GlobalSearchScope.allScope(project);
+    GlobalSearchScope moduleScope = GlobalSearchScope.moduleWithDependenciesAndLibrariesScope(module);
+    VirtualFile file = HaxeDefineContextService.physicalFileOf(context.getContainingFile());
+    GlobalSearchScope additional = file == null ? null : HaxeExternalClasspaths.additionalScope(project, file);
+    return additional == null ? moduleScope : moduleScope.union(additional);
   }
 
   @Nullable

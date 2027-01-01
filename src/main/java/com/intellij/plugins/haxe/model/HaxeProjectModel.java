@@ -23,13 +23,16 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ModuleRootEvent;
 import com.intellij.openapi.roots.ModuleRootListener;
 import com.intellij.openapi.roots.OrderEnumerator;
+import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.plugins.haxe.v2.buildtools.info.HaxeDefineContextService;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.plugins.haxe.v2.buildtools.classpaths.HaxeExternalClasspathStore;
+import com.intellij.plugins.haxe.v2.buildtools.classpaths.HaxeExternalClasspaths;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -54,16 +57,19 @@ public class HaxeProjectModel {
   private static final Key<HaxeProjectModel> HAXE_MODULE_MODEL_KEY = new Key<>("HAXE_MODULE_PROJECT_MODEL");
 
   private final Project project;
-  @Nullable private final Module module;
+  @Nullable private final ModuleView view;
 
   // caches live on the project-level instance only; module views delegate
-  private final Map<Module, RootsCache> moduleRootsCaches = new ConcurrentHashMap<>();
+  private final Map<ModuleView, RootsCache> moduleRootsCaches = new ConcurrentHashMap<>();
   private volatile RootsCache projectRootsCache;
 
-  private HaxeProjectModel(Project project, @Nullable Module module) {
+  record ModuleView(@NotNull Module module, @Nullable Module compiling) {
+  }
+
+  private HaxeProjectModel(Project project, @Nullable ModuleView view) {
     this.project = project;
-    this.module = module;
-    if (module == null) {
+    this.view = view;
+    if (view == null) {
       addProjectListeners();
     }
   }
@@ -73,9 +79,13 @@ public class HaxeProjectModel {
     if (module == null) {
       return fromProject(element.getProject());
     }
+    Module compiling = compilingModuleOf(element);
+    if (compiling != null && compiling != module) {
+      return new HaxeProjectModel(module.getProject(), new ModuleView(module, compiling));
+    }
     HaxeProjectModel model = module.getUserData(HAXE_MODULE_MODEL_KEY);
     if (model == null) {
-      model = new HaxeProjectModel(module.getProject(), module);
+      model = new HaxeProjectModel(module.getProject(), new ModuleView(module, null));
       module.putUserData(HAXE_MODULE_MODEL_KEY, model);
     }
     return model;
@@ -91,7 +101,16 @@ public class HaxeProjectModel {
   @Nullable
   public static Module moduleOf(@NotNull PsiElement element) {
     PsiFile file = element.getContainingFile();
-    return ModuleUtilCore.findModuleForPsiElement(file != null ? file : element);
+    VirtualFile virtualFile = HaxeDefineContextService.physicalFileOf(file);
+    boolean outsideModules = virtualFile != null && ProjectFileIndex.getInstance(element.getProject()).getModuleForFile(virtualFile) == null;
+    Module compiling = outsideModules ? compilingModuleOf(element) : null;
+    return compiling != null ? compiling : ModuleUtilCore.findModuleForPsiElement(file != null ? file : element);
+  }
+
+  @Nullable
+  private static Module compilingModuleOf(@NotNull PsiElement element) {
+    VirtualFile file = HaxeDefineContextService.physicalFileOf(element.getContainingFile());
+    return file == null ? null : HaxeExternalClasspaths.compilingModule(element.getProject(), file);
   }
 
   public static HaxeProjectModel fromProject(Project project) {
@@ -211,7 +230,7 @@ public class HaxeProjectModel {
 
   private RootsCache getRootsCache() {
     HaxeProjectModel projectModel = fromProject(project);
-    if (module == null) {
+    if (view == null) {
       RootsCache cache = projectModel.projectRootsCache;
       if (cache == null) {
         cache = RootsCache.forProject(this);
@@ -219,7 +238,7 @@ public class HaxeProjectModel {
       }
       return cache;
     }
-    return projectModel.moduleRootsCaches.computeIfAbsent(module, m -> RootsCache.forModule(this, m));
+    return projectModel.moduleRootsCaches.computeIfAbsent(view, key -> RootsCache.forView(this, key));
   }
 }
 
@@ -251,8 +270,14 @@ class RootsCache {
    * module's. This is what keeps a Haxe 4 module and a Haxe 5 module
    * in one project resolving against their respective standard libraries.
    */
-  static RootsCache forModule(HaxeProjectModel model, Module module) {
-    return new RootsCache(collectRoots(model, List.of(classPathsOf(model, module))), findStdRoot(model, module));
+  static RootsCache forView(HaxeProjectModel model, HaxeProjectModel.ModuleView view) {
+    HaxeSourceRootModel stdRoot = findStdRoot(model, view.module());
+    if (view.compiling() == null) {
+      return new RootsCache(collectRoots(model, List.of(classPathsOf(model, view.module()))), stdRoot);
+    }
+    List<ClassPaths> classPaths = List.of(classPathsOf(model, view.module()), classPathsOf(model, view.compiling()));
+    if (stdRoot == HaxeSourceRootModel.DUMMY) stdRoot = findStdRoot(model, view.compiling());
+    return new RootsCache(collectRoots(model, classPaths), stdRoot);
   }
 
   private record ClassPaths(OrderEnumerator sources, List<VirtualFile> external, OrderEnumerator libraries) {

@@ -6,6 +6,8 @@ import com.intellij.openapi.components.State;
 import com.intellij.openapi.components.Storage;
 import com.intellij.openapi.components.StoragePathMacros;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.ModificationTracker;
+import com.intellij.openapi.util.SimpleModificationTracker;
 import com.intellij.openapi.vfs.VirtualFile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -36,6 +38,7 @@ public final class HaxeResolveContextStore implements PersistentStateComponent<H
   private State state = new State();
   /** By file path; never persisted - a navigation's choice does not outlive the session. */
   private final Map<String, String> followedBuildFileByFile = new HashMap<>();
+  private final SimpleModificationTracker changes = new SimpleModificationTracker();
 
   public HaxeResolveContextStore(@NotNull Project project) {
     this.project = project;
@@ -63,7 +66,7 @@ public final class HaxeResolveContextStore implements PersistentStateComponent<H
       state.buildFileByFile = new TreeMap<>();
     }
     this.state = state;
-    HaxeResolveContextListener.publish(project);
+    publishChange();
   }
 
   /**
@@ -76,6 +79,7 @@ public final class HaxeResolveContextStore implements PersistentStateComponent<H
     changed |= HaxeStoredPaths.moveKeys(followedBuildFileByFile, oldPath, newPath);
     changed |= HaxeStoredPaths.moveValues(state.buildFileByFile, oldPath, newPath);
     changed |= HaxeStoredPaths.moveValues(followedBuildFileByFile, oldPath, newPath);
+    if (changed) changes.incModificationCount();
     return changed;
   }
 
@@ -87,7 +91,7 @@ public final class HaxeResolveContextStore implements PersistentStateComponent<H
 
   public void pin(@NotNull VirtualFile file, @NotNull String buildFilePath) {
     state.buildFileByFile.put(file.getPath(), buildFilePath);
-    HaxeResolveContextListener.publish(project);
+    publishChange();
   }
 
   /** Back to the automatic choice: drops the pin and the followed context alike. */
@@ -95,7 +99,7 @@ public final class HaxeResolveContextStore implements PersistentStateComponent<H
     boolean pinned = state.buildFileByFile.remove(file.getPath()) != null;
     boolean followed = followedBuildFileByFile.remove(file.getPath()) != null;
     if (pinned || followed) {
-      HaxeResolveContextListener.publish(project);
+      publishChange();
     }
   }
 
@@ -107,6 +111,16 @@ public final class HaxeResolveContextStore implements PersistentStateComponent<H
 
   public void follow(@NotNull VirtualFile file, @NotNull String buildFilePath) {
     followedBuildFileByFile.put(file.getPath(), buildFilePath);
+    publishChange();
+  }
+
+  @NotNull
+  public ModificationTracker changes() {
+    return changes;
+  }
+
+  private void publishChange() {
+    changes.incModificationCount();
     HaxeResolveContextListener.publish(project);
   }
 }

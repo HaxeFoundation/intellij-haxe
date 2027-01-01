@@ -238,6 +238,32 @@ public class HaxeExternalClasspathsTest extends HaxeCodeInsightFixtureTestCase {
     assertTrue(reachesMain, "the module reaching the shared folder holds usages of its declarations");
   }
 
+  @Test
+  @DisplayName("a file under an external classpath resolves what the module compiling it has")
+  public void testAFileUnderAnExternalClasspathResolvesWhatTheModuleCompilingItHas() throws IOException {
+    addSharedModule();
+    PsiFile platform = myFixture.addFileToProject(PLATFORM_HX_NAME, PLATFORM_HX_SOURCE);
+    myFixture.addFileToProject("src/app/Services.hx", "package app; class Services {}");
+    HaxeBuildFile buildFile = hxmlBuild("-cp src\n-cp " + SHARED_SOURCES_PATH + "\n-main Main\n");
+
+    assertEquals(List.of(), resolveFrom(platform, "app.Services"), "the shared module does not depend on the fixture module");
+
+    publish(myFixture.getModule(), buildFile);
+    assertEquals(1, resolveFrom(platform, "app.Services").size(), "the build compiling the shared folder brings its sources along");
+    assertEquals(1, resolveFrom(platform, "shared.Platform").size(), "the file's own module stays in reach");
+  }
+
+  @Test
+  @DisplayName("a file no build compiles keeps to its own module")
+  public void testAFileNoBuildCompilesKeepsToItsOwnModule() throws IOException {
+    addSharedModule();
+    PsiFile other = myFixture.addFileToProject(SHARED_MODULE_NAME + "/tools/Tool.hx", "class Tool {}");
+    myFixture.addFileToProject("src/app/Services.hx", "package app; class Services {}");
+
+    publish(myFixture.getModule(), hxmlBuild("-cp src\n-cp " + SHARED_SOURCES_PATH + "\n-main Main\n"));
+    assertEquals(List.of(), resolveFrom(other, "app.Services"));
+  }
+
   /** The nested module "shared": content root {@code shared/}, source root {@code shared/src}. */
   @NotNull
   private Module addSharedModule() throws IOException {
