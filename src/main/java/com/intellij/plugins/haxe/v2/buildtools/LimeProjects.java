@@ -469,7 +469,8 @@ public final class LimeProjects {
     }
     if (isOpenfl) defines.add(new HaxeDefine(LIME_LIBRARY, null));
     defines.addAll(raw.defines());
-    return new HaxeBuildFileInfo(target, null, List.copyOf(defines), raw.libraries(), raw.classpaths());
+    Map<String, String> remaps = isOpenfl && target != HaxeTarget.FLASH ? Map.of("flash", OPENFL_LIBRARY) : Map.of();
+    return new HaxeBuildFileInfo(target, null, List.copyOf(defines), raw.libraries(), raw.classpaths(), remaps);
   }
 
   @NotNull

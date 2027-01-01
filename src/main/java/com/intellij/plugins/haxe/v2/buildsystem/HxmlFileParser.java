@@ -52,6 +52,7 @@ public final class HxmlFileParser {
 
   /** The define flag's two spellings; the flag's value is {@code name} or {@code name=value}. */
   public static final Set<String> DEFINE_FLAGS = Set.of("-D", "--define");
+  private static final String REMAP_FLAG = "--remap";
 
   /** Haxe 5's {@code --custom-target name[=path]}: the name becomes the platform name. */
   public static final String CUSTOM_TARGET_FLAG = "--custom-target";
@@ -266,6 +267,10 @@ public final class HxmlFileParser {
       else if (DEBUG_FLAGS.contains(flag)) {
         accumulator.defines.add(DEBUG_DEFINE);
       }
+      else if (REMAP_FLAG.equals(flag) && value != null) {
+        String[] packages = value.split(":", 2);
+        if (packages.length == 2) accumulator.packageRemaps.put(packages[0].trim(), packages[1].trim());
+      }
       else if (TARGET_FLAGS.containsKey(flag)) {
         if (accumulator.target == null) {
           accumulator.target = TARGET_FLAGS.get(flag);
@@ -405,6 +410,7 @@ public final class HxmlFileParser {
     final List<HaxeDefine> defines = new ArrayList<>();
     final List<HaxeLibDependency> libraries = new ArrayList<>();
     final List<String> classpaths = new ArrayList<>();
+    final Map<String, String> packageRemaps = new LinkedHashMap<>();
 
     @Nullable HaxeTarget target;
     @Nullable String targetOutput;
@@ -421,7 +427,8 @@ public final class HxmlFileParser {
       return new HaxeBuildFileInfo(target, targetOutput,
                                    List.copyOf(defines),
                                    List.copyOf(libraries),
-                                   List.copyOf(classpaths));
+                                   List.copyOf(classpaths),
+                                   Map.copyOf(packageRemaps));
     }
   }
 }

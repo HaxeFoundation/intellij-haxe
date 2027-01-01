@@ -85,12 +85,21 @@ class HxpRunner {
 			}
 		}
 
+		var remaps = {};
+		for (flag in project.haxeflags) {
+			var remap = ~/^--remap\s+([^:\s]+):(\S+)/;
+			if (remap.match(flag)) {
+				Reflect.setField(remaps, remap.matched(1), remap.matched(2));
+			}
+		}
+
 		var config = {};
 		flattenConfig(project.config, "", config);
 
 		Sys.println(Json.stringify({
 			defines: defines,
 			haxedefs: haxedefs,
+			remaps: remaps,
 			haxelibs: haxelibs,
 			sources: project.sources,
 			app: {
