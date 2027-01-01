@@ -286,6 +286,10 @@ public class HaxeCallExpressionContext {
                 continue;
             }
 
+            SpecificTypeReference inferredType =
+                    HaxeCallExpressionUtil.inferFromExpectedType(argumentModel.getPsiElement(), argumentModel.getType(), parameterType);
+            if (inferredType != argumentModel.getType()) argumentType = inferredType;
+
             //making final instances so we can use them in  recursion-guard lambda.
             final SpecificTypeReference finalParameterType = parameterType;
             final SpecificTypeReference finalArgumentType = argumentType;

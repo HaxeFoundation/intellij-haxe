@@ -1527,6 +1527,7 @@ public class HaxeExpressionEvaluatorHandlers {
     }
 
     ArrayList<SpecificTypeReference> references = new ArrayList<SpecificTypeReference>();
+    ArrayList<HaxeExpression> referencedExpressions = new ArrayList<>();
     ArrayList<Object> constants = new ArrayList<Object>();
     boolean allConstants = true;
 
@@ -1546,6 +1547,7 @@ public class HaxeExpressionEvaluatorHandlers {
         // if value is null we skip it and hope the rest contains the type or that the type can be resolved from usage later
         if(type.isDynamic() && type.getConstant() instanceof HaxeNull) continue;;
         references.add(type);
+        referencedExpressions.add(expression);
       }
     }
     // an attempt at suggesting what to unify  types into (useful for when typeTag is an anonymous structure as those would never be used in normal unify)
@@ -1568,6 +1570,11 @@ public class HaxeExpressionEvaluatorHandlers {
             return  typeTagType;
           }
         }
+      }
+    }
+    if (suggestedType != null) {
+      for (int i = 0; i < references.size(); i++) {
+        references.set(i, HaxeCallExpressionUtil.inferFromExpectedType(referencedExpressions.get(i), references.get(i), suggestedType));
       }
     }
     // empty expression with type tag (var x:Array<T> = []), no need to look for usage, use typetag
