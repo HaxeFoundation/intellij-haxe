@@ -6,6 +6,7 @@ import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.plugins.haxe.HaxeBundle;
 import com.intellij.plugins.haxe.ide.annotator.HaxeStandardAnnotation;
 import com.intellij.plugins.haxe.lang.psi.*;
+import com.intellij.plugins.haxe.lang.psi.impl.HaxeInactiveBody;
 import com.intellij.plugins.haxe.metadata.psi.HaxeMeta;
 import com.intellij.plugins.haxe.model.HaxeClassModel;
 import com.intellij.plugins.haxe.model.evaluator.HaxeExpressionEvaluator;
@@ -244,12 +245,11 @@ public class HaxeReturnStatementAnnotator implements Annotator {
             return returnPathsCovered;
         }
 
-        if (child instanceof HaxeDoWhileStatement doWhileStatement) {
-            HaxeDoWhileBody body = doWhileStatement.getBody();
-            if(body != null) {
-                return hasReturnPathsCovered(body.getChildren());
-            }
-            return false;
+        if (child instanceof HaxeWhileStatement loop) {
+            HaxeDoWhileBody body = loop.getBody();
+            if(body == null) return false;
+            if(isAlwaysTrue(loop.getGuard())) return !containsOwnBreak(body);
+            return loop instanceof HaxeDoWhileStatement && hasReturnPathsCovered(body.getChildren());
         }
         if(child instanceof HaxeBlockStatement blockStatement) {
             return hasReturnPathsCovered(blockStatement.getChildren());
@@ -264,6 +264,21 @@ public class HaxeReturnStatementAnnotator implements Annotator {
         // ignore comments
         if(child instanceof PsiComment) return true;
 
+        return false;
+    }
+
+    private static boolean isAlwaysTrue(@Nullable HaxeExpression guard) {
+        return guard != null && guard.textMatches("true");
+    }
+
+    private static boolean containsOwnBreak(@NotNull PsiElement element) {
+        for (PsiElement child : element.getChildren()) {
+            if(child instanceof HaxeBreakStatement) return true;
+            if(child instanceof HaxeWhileStatement || child instanceof HaxeForStatement) continue;
+            if(child instanceof HaxeMacroStatement || child instanceof HaxeMacroValueExpression) continue;
+            if(child instanceof HaxeInactiveBody) continue;
+            if(containsOwnBreak(child)) return true;
+        }
         return false;
     }
 

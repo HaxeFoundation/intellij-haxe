@@ -52,6 +52,28 @@ class ReturnStatementMissingAnnotatorTest {
     }
   }
 
+  public function ok_while_true(n:Int):Int {
+    while (true) {
+      if (n > 3) return n;
+      n++;
+    }
+  }
+
+  public function ok_while_true_inner_break(n:Int):Int {
+    while (true) {
+      for (i in 0...n) break;
+      if (n > 3) return n;
+      n++;
+    }
+  }
+
+  public function ok_do_while_true(n:Int):Int {
+    do {
+      if (n > 3) return n;
+      n++;
+    } while (true);
+  }
+
   //
   // WRONG
   //
@@ -103,6 +125,20 @@ class ReturnStatementMissingAnnotatorTest {
     } catch (y:String) {
       return 1;
     }
+    <error descr="Missing return statement">}</error>
+
+  public function wrong_while_true_break(n:Int):Int {
+    while (true) {
+      if (n > 3) break;
+      n++;
+    }
+    <error descr="Missing return statement">}</error>
+
+  public function wrong_do_while_true_break(n:Int):Int {
+    do {
+      if (n > 3) break;
+      n++;
+    } while (true);
     <error descr="Missing return statement">}</error>
 
 }
