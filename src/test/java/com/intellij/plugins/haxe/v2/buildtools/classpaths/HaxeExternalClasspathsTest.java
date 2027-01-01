@@ -11,6 +11,8 @@ import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess;
 import com.intellij.plugins.haxe.HaxeCodeInsightFixtureTestCase;
+import com.intellij.lang.annotation.HighlightSeverity;
+import com.intellij.plugins.haxe.ide.inspections.resolve.HaxeUnresolvedSymbolInspection;
 import com.intellij.plugins.haxe.lang.psi.HaxeClass;
 import com.intellij.plugins.haxe.model.FullyQualifiedInfo;
 import com.intellij.plugins.haxe.model.HaxeModel;
@@ -189,6 +191,36 @@ public class HaxeExternalClasspathsTest extends HaxeCodeInsightFixtureTestCase {
 
     boolean reachesMain = useScope instanceof GlobalSearchScope globalScope && globalScope.contains(main.getVirtualFile());
     assertTrue(reachesMain, "the module reaching the shared folder holds usages of its declarations");
+  }
+
+  @Test
+  @DisplayName("a package only a class path holds, or named by a Java keyword, resolves")
+  public void testPackageThePlatformDoesNotKnow() throws IOException {
+    addSharedModule();
+    myFixture.addFileToProject("shared/patches/only/here/Thing.hx", "package only.here; class Thing {}");
+    myFixture.addFileToProject("shared/patches/only/native/Handle.hx", "package only.native; class Handle { static var secret:Handle; }");
+    publish(myFixture.getModule(), hxmlBuild("-cp src\n-cp shared/patches\n-main Main\n"));
+
+    myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
+    String source = """
+      import only.here.Thing;
+      import only.native.Handle;
+      %s class Main { var a:only.here.Thing; var b:Handle = Handle.secret; }
+      """;
+    assertEquals(List.of(), problemsIn(source.formatted("@:access(only.native)")));
+    assertEquals(List.of(), problemsIn(source.formatted("@:access(only.native.Handle)")));
+    assertEquals(List.of("secret: Cannot access private field secret"), problemsIn(source.formatted("@:access(only.here)")));
+  }
+
+  @NotNull
+  private List<String> problemsIn(@NotNull String source) throws IOException {
+    VirtualFile main = myFixture.getTempDirFixture().getFile(MAIN_HX_NAME);
+    if (main == null) main = myFixture.addFileToProject(MAIN_HX_NAME, source).getVirtualFile();
+    else myFixture.saveText(main, source);
+    myFixture.configureFromExistingVirtualFile(main);
+    List<String> problems = new ArrayList<>();
+    myFixture.doHighlighting(HighlightSeverity.WARNING).forEach(info -> problems.add(info.getText() + ": " + info.getDescription()));
+    return problems;
   }
 
   /** The nested module "shared": content root {@code shared/}, source root {@code shared/src}. */
