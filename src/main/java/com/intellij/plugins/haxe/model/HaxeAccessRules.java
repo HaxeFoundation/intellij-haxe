@@ -106,9 +106,8 @@ public final class HaxeAccessRules {
   /** The accessing class is the target class or a subclass of it, or of a class in the module the target names. */
   private static boolean isClassOrModuleOf(@Nullable HaxeClass accessingClass, @NotNull HaxeClass target) {
     if (accessingClass == null) return false;
-    if (accessingClass == target) return true;
     HaxeClassModel model = accessingClass.getModel();
-    if (model.inheritsFrom(target)) return true;
+    if (model.isSameClassAs(target) || model.inheritsFrom(target)) return true;
     // a target named like its module stands for the whole module
     HaxeModule module = target.getModule();
     if (module == null || !module.getModel().getName().equals(target.getName())) return false;
@@ -142,7 +141,8 @@ public final class HaxeAccessRules {
   /** The same class, or one inheriting from the other in either direction. */
   private static boolean isRelatedClass(@Nullable HaxeClass memberClass, @NotNull HaxeClass target) {
     if (memberClass == null) return false;
-    return memberClass == target || memberClass.getModel().inheritsFrom(target) || target.getModel().inheritsFrom(memberClass);
+    HaxeClassModel model = memberClass.getModel();
+    return model.isSameClassAs(target) || model.inheritsFrom(target) || target.getModel().inheritsFrom(memberClass);
   }
 
   @NotNull

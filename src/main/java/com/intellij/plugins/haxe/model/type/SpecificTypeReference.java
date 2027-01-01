@@ -666,7 +666,7 @@ public abstract class SpecificTypeReference {
     return false;
   }
 
-  private static boolean hasSameQualifiedInfo(HaxeClassModel thisModel, HaxeClassModel otherModel) {
+  static boolean hasSameQualifiedInfo(HaxeClassModel thisModel, HaxeClassModel otherModel) {
     if (thisModel != null && otherModel != null) {
       FullyQualifiedInfo thisInfo = thisModel.getQualifiedInfo();
       FullyQualifiedInfo otherInfo = otherModel.getQualifiedInfo();

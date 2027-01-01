@@ -1108,7 +1108,7 @@ public class HaxeClassModel implements HaxeCommonMembersModel {
         for (HaxeClassReferenceModel anInterface : interfaces) {
             HaxeClassModel haxeClassModel = anInterface.getHaxeClassModel();
             if (haxeClassModel != null) {
-                if (haxeClassModel.haxeClass == haxeClass) return true;
+                if (haxeClassModel.isSameClassAs(haxeClass)) return true;
                 if (haxeClassModel.inheritsFrom(haxeClass)) return true;
             }
         }
@@ -1116,12 +1116,18 @@ public class HaxeClassModel implements HaxeCommonMembersModel {
         for (HaxeClassReferenceModel extendingType : extendingTypes) {
             HaxeClassModel haxeClassModel = extendingType.getHaxeClassModel();
             if (haxeClassModel != null) {
-                if (haxeClassModel.haxeClass == haxeClass) return true;
+                if (haxeClassModel.isSameClassAs(haxeClass)) return true;
                 if (haxeClassModel.inheritsFrom(haxeClass)) return true;
             }
         }
         return false;
     }));
+  }
+
+  public boolean isSameClassAs(@NotNull HaxeClass other) {
+    if (haxeClass == other) return true;
+    String name = getName();
+    return name != null && name.equals(other.getName()) && haxeClass.getQualifiedName().equals(other.getQualifiedName());
   }
 
     public @Nullable HaxeModuleModel getModule() {
