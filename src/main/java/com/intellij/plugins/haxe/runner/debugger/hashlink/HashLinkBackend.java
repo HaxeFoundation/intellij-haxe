@@ -9,6 +9,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.plugins.haxe.runner.debugger.dap.client.DapClient;
 import com.intellij.plugins.haxe.runner.debugger.dap.ide.DapBackend;
 import com.intellij.plugins.haxe.runner.debugger.dap.ide.DapDebugProcess;
+import com.intellij.plugins.haxe.runner.debugger.dap.ide.DapExpressionQualifier;
 import com.intellij.plugins.haxe.runner.debugger.dap.ide.DapSourceScopes;
 import com.intellij.plugins.haxe.runner.debugger.dap.protocol.Request;
 import com.intellij.plugins.haxe.runner.debugger.dap.protocol.StackFrame;
@@ -196,7 +197,7 @@ public class HashLinkBackend implements DapBackend {
 
   @Override
   public String qualifyExpression(Project project, @Nullable XSourcePosition position, @NotNull String expression) {
-    return HashLinkExpressionQualifier.qualify(project, position, expression);
+    return DapExpressionQualifier.qualify(project, position, expression);
   }
 
   @Override

@@ -1,4 +1,4 @@
-package com.intellij.plugins.haxe.runner.debugger.hashlink;
+package com.intellij.plugins.haxe.runner.debugger.dap.ide;
 
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.diagnostic.Logger;
@@ -9,8 +9,10 @@ import com.intellij.plugins.haxe.lang.psi.HaxeReferenceExpression;
 import com.intellij.plugins.haxe.lang.psi.indexes.unified.HaxeClassNameUnifiedIndex;
 import com.intellij.plugins.haxe.model.HaxeFileModel;
 import com.intellij.plugins.haxe.model.HaxeImportableModel;
+import com.intellij.plugins.haxe.runner.debugger.HaxeDebuggerExpressions;
 import com.intellij.plugins.haxe.runner.debugger.HaxeDebuggerSupportUtils;
 import com.intellij.plugins.haxe.util.HaxeElementGenerator;
+import com.intellij.plugins.haxe.util.HaxeQnameResolveUtil;
 import com.intellij.plugins.haxe.util.HaxeResolveUtil;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
@@ -50,10 +52,10 @@ import org.jetbrains.annotations.Nullable;
  * locals are not, so a collision is pathological; the adapter still resolves
  * genuine locals first, so only an identical-name clash is affected.
  */
-final class HashLinkExpressionQualifier {
-  private static final Logger LOG = Logger.getInstance(HashLinkExpressionQualifier.class);
+public final class DapExpressionQualifier {
+  private static final Logger LOG = Logger.getInstance(DapExpressionQualifier.class);
 
-  private HashLinkExpressionQualifier() {
+  private DapExpressionQualifier() {
   }
 
   /**
@@ -62,7 +64,7 @@ final class HashLinkExpressionQualifier {
    * nothing needs qualifying. Never throws — a rewrite failure falls back to the
    * original text (the adapter then reports a clear UNRESOLVED_NAME).
    */
-  static @NotNull String qualify(@NotNull Project project, @Nullable XSourcePosition position,
+  public static @NotNull String qualify(@NotNull Project project, @Nullable XSourcePosition position,
                                  @NotNull String expression) {
     if (position == null || position.getFile() == null) {
       return expression;
@@ -87,6 +89,13 @@ final class HashLinkExpressionQualifier {
    */
   static @NotNull String rewrite(@NotNull Project project, @NotNull PsiElement context,
                                  @NotNull String expression) {
+    PsiFile original = HaxeElementGenerator.createExpressionCodeFragment(project, expression, context, false);
+    String inlined = HaxeDebuggerExpressions.withConstantsInlined(original);
+    return qualifyClassNames(project, context, inlined);
+  }
+
+  private static @NotNull String qualifyClassNames(@NotNull Project project, @NotNull PsiElement context,
+                                                   @NotNull String expression) {
     PsiFile fragment = HaxeElementGenerator.createExpressionCodeFragment(project, expression, context, false);
 
     // Each leftmost identifier of a reference chain (`Cls` in `Cls.member`) is a
@@ -130,7 +139,7 @@ final class HashLinkExpressionQualifier {
     if (fileModel != null) {
       for (HaxeImportableModel importModel : fileModel.getOrderedImportAndUsingModels()) {
         if (importModel.exposeByName(simpleName) instanceof HaxeClass exposed) {
-          return exposed.getQualifiedName();
+          return HaxeQnameResolveUtil.runtimeClassName(exposed);
         }
       }
       // a class in the same package needs no import
@@ -138,7 +147,7 @@ final class HashLinkExpressionQualifier {
       String candidate = pkg == null || pkg.isEmpty() ? simpleName : pkg + "." + simpleName;
       HaxeClass samePackage = HaxeResolveUtil.findClassByQName(candidate, context);
       if (samePackage != null) {
-        return samePackage.getQualifiedName();
+        return HaxeQnameResolveUtil.runtimeClassName(samePackage);
       }
     }
     // Fallback: a class the breakpoint file neither imports nor shares a package
@@ -152,7 +161,7 @@ final class HashLinkExpressionQualifier {
     GlobalSearchScope scope = HaxeResolveUtil.getScopeForElement(context);
     String fqn = null;
     for (HaxeClass candidate : HaxeClassNameUnifiedIndex.getByNameFiltered(simpleName, context.getProject(), scope)) {
-      String candidateFqn = candidate.getQualifiedName();
+      String candidateFqn = HaxeQnameResolveUtil.runtimeClassName(candidate);
       if (candidateFqn == null) {
         continue;
       }

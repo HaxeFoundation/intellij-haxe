@@ -4,6 +4,7 @@ import com.intellij.execution.configurations.GeneralCommandLine;
 import com.intellij.plugins.haxe.runner.debugger.dap.client.DapClient;
 import com.intellij.plugins.haxe.runner.debugger.dap.transport.DapConnection;
 import com.intellij.plugins.haxe.runner.debugger.dap.ide.DapBackend;
+import com.intellij.plugins.haxe.runner.debugger.dap.ide.DapExpressionQualifier;
 import com.intellij.plugins.haxe.runner.debugger.dap.ide.DapSourceResolver;
 import com.intellij.plugins.haxe.runner.debugger.dap.ide.DapSourceScopes;
 import com.intellij.plugins.haxe.runner.debugger.dap.protocol.StackFrame;
@@ -62,6 +63,11 @@ public class HxcppIntellijBackend implements DapBackend {
   @Override
   public @Nullable XSourcePosition resolveSource(Project project, @Nullable String path, StackFrame frame) {
     return DapSourceResolver.resolve(project, path, frame.getLine(), sourceDirectories);
+  }
+
+  @Override
+  public String qualifyExpression(Project project, @Nullable XSourcePosition position, @NotNull String expression) {
+    return DapExpressionQualifier.qualify(project, position, expression);
   }
 
   /** The host the spawned debuggee should connect to (loopback). */
