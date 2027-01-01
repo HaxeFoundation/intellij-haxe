@@ -1,7 +1,14 @@
 package com.intellij.plugins.haxe.resolve;
 
+import com.intellij.plugins.haxe.lang.psi.HaxeReferenceExpression;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
+import com.intellij.psi.util.PsiTreeUtil;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /** Member access resolves through the receiver's element type: map and array access, Null and abstract wrappers, the for-loop variable. */
 @DisplayName("Resolve: annotation")
@@ -58,6 +65,15 @@ public class HaxeResolveAnnotationTest extends HaxeResolveHighlightingTestBase {
   @DisplayName("dynamic array cant be accessed")
   public void testDynamicArrayCantBeAccessed() {
     doTest();
+    assertLengthIsUnresolved();
+  }
+
+  private void assertLengthIsUnresolved() {
+    PsiFile file = myFixture.getFile();
+    PsiElement name = file.findElementAt(file.getText().indexOf("length"));
+    HaxeReferenceExpression reference = PsiTreeUtil.getParentOfType(name, HaxeReferenceExpression.class);
+    assertNotNull(reference);
+    assertNull(reference.resolve(), "the value is no String");
   }
 
   @Test

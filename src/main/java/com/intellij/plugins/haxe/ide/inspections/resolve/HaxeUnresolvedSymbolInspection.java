@@ -105,6 +105,7 @@ public class HaxeUnresolvedSymbolInspection extends LocalInspectionTool {
 
         // ignore unnamed (avoid incorrect annotation for function bind etc.)
         if(reference.textMatches("_")&& !(reference.getParent() instanceof HaxeReference)) return;
+        if (HaxeUncheckedNames.contains(reference)) return;
 
         LocalQuickFix[] localQuickFixes = createQuickfixesIfAvailable(reference);
 

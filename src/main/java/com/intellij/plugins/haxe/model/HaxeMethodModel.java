@@ -41,6 +41,7 @@ import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 import com.intellij.openapi.util.Key;
 
@@ -50,6 +51,7 @@ public class HaxeMethodModel extends HaxeMemberModel implements HaxeExposableMod
 
   private static final Key<Boolean> isVoidReturn = Key.create("isReturnTypeVoid");
   private static final String MAIN_METHOD_NAME = "main";
+  private static final Pattern FIELD_ACCESS = Pattern.compile("\\(\\s*\\w+\\s*\\.\\s*\\w+\\s*\\)");
 
   private HaxeMethod haxeMethod;
   private String name;
@@ -167,6 +169,16 @@ public class HaxeMethodModel extends HaxeMemberModel implements HaxeExposableMod
 
   public boolean isArrayAccessor() {
     return HaxeMetadataUtils.hasMeta(getBasePsi(), HaxeMeta.ARRAY_ACCESS);
+  }
+
+  public boolean isFieldAccessor() {
+    return HaxeMetadataUtils.hasMeta(getBasePsi(), HaxeMeta.RESOLVE) || hasOperatorWritten(FIELD_ACCESS);
+  }
+
+  private boolean hasOperatorWritten(@NotNull Pattern operator) {
+    if (!HaxeMetadataUtils.hasMeta(getBasePsi(), HaxeMeta.OP)) return false;
+    return getNamedComponentPsi().getMetadataList(HaxeMetadataCompileTimeMeta.class).getCompileTimeMeta().stream()
+      .anyMatch(meta -> meta.isType(HaxeMeta.OP) && operator.matcher(meta.getText()).find());
   }
 
   @Override
