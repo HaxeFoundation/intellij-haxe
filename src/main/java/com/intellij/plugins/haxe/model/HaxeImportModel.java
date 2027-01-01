@@ -55,6 +55,12 @@ public class HaxeImportModel extends HaxeImportableModel {
     return stub != null ? stub.hasWildcard() : getBasePsi().getWildcard() != null;
   }
 
+  public boolean isPackageWildcard() {
+    if (!hasWildcard()) return false;
+    FullyQualifiedInfo info = getQualifiedInfo();
+    return info != null && info.moduleName == null && info.className == null;
+  }
+
   @Nullable
   public String getAliasName() {
     HaxeImportStub stub = getStub();
@@ -119,7 +125,7 @@ public class HaxeImportModel extends HaxeImportableModel {
       }
     }
 
-    return exposeEnumValues((result));
+    return isPackageWildcard() ? result : exposeEnumValues((result));
   }
 
 
