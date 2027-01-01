@@ -15,6 +15,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import static com.intellij.plugins.haxe.lang.psi.impl.HaxeReferenceUtil.wrapTypeInClassOrEnum;
@@ -395,6 +396,26 @@ public class HaxeCallExpressionUtil {
     return methodModel.getParameters().stream()
       .map(CallExpressionParameterModel::fromParameter)
       .toList();
+  }
+
+  public static @NotNull SpecificTypeReference inferFromExpectedType(@Nullable PsiElement expression,
+                                                                     @NotNull SpecificTypeReference type,
+                                                                     @NotNull SpecificTypeReference expected) {
+    if (!type.createHolder().isOrContainsTypeParameters() && !hasDynamicTypeArgument(type)) return type;
+    if (expected.isUnknown() || expected.canAssign(type)) return type;
+    while (expression instanceof HaxeParenthesizedExpression parenthesized) {
+      expression = parenthesized.getExpression();
+    }
+    if (!(expression instanceof HaxeCallExpression callExpression)) return type;
+    HaxeGenericResolver resolver = HaxeGenericResolverUtil.generateResolverFromScopeParents(callExpression);
+    resolver.setAssignHint(expected.createHolder());
+    ResultHolder inferred = HaxeExpressionEvaluator
+      .evaluateWithRecursionGuard(callExpression, new HaxeExpressionEvaluatorContext(callExpression), resolver).result;
+    return !inferred.isUnknown() && expected.canAssign(inferred.getType()) ? inferred.getType() : type;
+  }
+
+  private static boolean hasDynamicTypeArgument(@NotNull SpecificTypeReference type) {
+    return type instanceof SpecificHaxeClassReference reference && Arrays.stream(reference.getSpecifics()).anyMatch(ResultHolder::isDynamic);
   }
 
   private static @NotNull List<CallExpressionArgumentModel> getArgumentList(@NotNull HaxeCallExpression callExpression) {

@@ -115,10 +115,11 @@ public class HaxeCallExpressionContext {
     private HaxeCallExpressionEvaluation evaluate(boolean trackErrors, PsiElement sourceExpression) {
         HaxeCallExpressionEvaluation evaluation = new HaxeCallExpressionEvaluation();
         this.sourceExpression = sourceExpression;
+        HaxeGenericResolver scopeResolver = assignHint == null ? callExpressionScopeResolver : callExpressionScopeResolver.withoutDynamicArguments();
         evaluation.returnType =  returnType;
         evaluation.callie =  callie != null ? callie.createHolder() : null;
         evaluation.callExpressionResolver = new HaxeGenericResolver();
-        evaluation.callExpressionResolver.addAll(callExpressionScopeResolver);
+        evaluation.callExpressionResolver.addAll(scopeResolver);
 
         boolean firstArgIsThisReference = isStaticExtension || isMacroMemberMethod();
         boolean hasRestParam = hasRestParameter(parameters);
@@ -164,11 +165,11 @@ public class HaxeCallExpressionContext {
         HaxeGenericResolver argumentResolver = new HaxeGenericResolver();
         HaxeGenericResolver parameterResolver = new HaxeGenericResolver();
 
-        argumentResolver.addAll(callExpressionScopeResolver);
+        argumentResolver.addAll(scopeResolver);
 
-        parameterResolver.addAll(methodResolver);
+        parameterResolver.addAll(assignHint == null ? methodResolver : methodResolver.withoutDynamicArguments());
         parameterResolver.addAll(evaluation.callieResolver);
-        parameterResolver.addAll(callExpressionScopeResolver);
+        parameterResolver.addAll(scopeResolver);
 
         applyAssignHint(argumentResolver, parameterResolver);
 
@@ -285,6 +286,10 @@ public class HaxeCallExpressionContext {
                                                          parameterModel.getName());
                 continue;
             }
+
+            SpecificTypeReference inferredType =
+                    HaxeCallExpressionUtil.inferFromExpectedType(argumentModel.getPsiElement(), argumentModel.getType(), parameterType);
+            if (inferredType != argumentModel.getType()) argumentType = inferredType;
 
             //making final instances so we can use them in  recursion-guard lambda.
             final SpecificTypeReference finalParameterType = parameterType;

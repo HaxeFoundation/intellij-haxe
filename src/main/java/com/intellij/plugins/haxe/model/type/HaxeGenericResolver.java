@@ -616,6 +616,12 @@ public class HaxeGenericResolver {
     return resolver;
   }
 
+  public @NotNull HaxeGenericResolver withoutDynamicArguments() {
+    HaxeGenericResolver copy = copy();
+    copy.arguments.removeIf(entry -> entry.type().isDynamic());
+    return copy;
+  }
+
   public HaxeGenericResolver withoutAssignHint() {
     HaxeGenericResolver resolver = new HaxeGenericResolver();
     resolver.resolvers.addAll(resolvers);
