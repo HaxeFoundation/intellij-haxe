@@ -28,6 +28,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.*;
 
 import static com.intellij.plugins.haxe.util.HaxeResolveUtil.getReferenceTextFromStubOrPsi;
+import com.intellij.plugins.haxe.v2.buildtools.context.HaxePackageRemaps;
 import com.intellij.plugins.haxe.model.evaluator.HaxeEvaluationTaint;
 
 public abstract class HaxeImportableModel implements HaxeExposableModel {
@@ -56,7 +57,7 @@ public abstract class HaxeImportableModel implements HaxeExposableModel {
     boolean isUsing = this instanceof HaxeUsingModel; // TODO should probably  do thins in a different way
     FullyQualifiedInfo qualifiedInfo = getQualifiedInfo();
     List<HaxeModel> result;
-    result = HaxeProjectModel.fromElement(basePsi).resolve(qualifiedInfo, basePsi.getResolveScope());
+    result = HaxeProjectModel.resolveWrittenAt(basePsi, qualifiedInfo);
     if (result != null && !result.isEmpty()) {
       HaxeModel firstItem = result.getFirst();
         if (firstItem instanceof HaxeFileModel fileModel) {
@@ -73,9 +74,10 @@ public abstract class HaxeImportableModel implements HaxeExposableModel {
 
     return CachedValuesManager.getCachedValue(importableModel.getBasePsi(), () -> {
       Set<HaxeModel> exposedMembers = importableModel.getExposedMembersInternal();
-      PsiElement[] dependencies = new PsiElement[exposedMembers.size() + 1];
+      Object[] dependencies = new Object[exposedMembers.size() + 2];
       int i = 0;
       dependencies[i++] = importableModel.getBasePsi();
+      dependencies[i++] = HaxePackageRemaps.getInstance(importableModel.getBasePsi().getProject());
       for (HaxeModel xMember : exposedMembers) {
         dependencies[i++] = xMember.getBasePsi();
       }
@@ -89,7 +91,7 @@ public abstract class HaxeImportableModel implements HaxeExposableModel {
               }))
               .toList();
 
-      return new CachedValueProvider.Result<>(list, (Object[]) dependencies);
+      return new CachedValueProvider.Result<>(list, dependencies);
     });
   }
 

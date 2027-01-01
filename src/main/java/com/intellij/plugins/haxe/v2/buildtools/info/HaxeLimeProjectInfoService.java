@@ -261,7 +261,8 @@ public final class HaxeLimeProjectInfoService implements Disposable {
       HaxeTarget target = LimeProjects.targetFor(targetFlag);
       String outputDirectory = parsed.config().get(LimeProjects.outputDirectoryConfigKey(targetFlag));
       String targetOutput = LimeProjects.relativeTargetOutput(targetFlag, parsed.app().path(), parsed.app().file(), outputDirectory);
-      return new HaxeBuildFileInfo(target, targetOutput, defines, libraries, List.copyOf(parsed.sources()));
+      return new HaxeBuildFileInfo(target, targetOutput, defines, libraries, List.copyOf(parsed.sources()),
+                                   Map.copyOf(parsed.remaps()));
     }
     catch (Exception e) {
       log.warn("LimeProjectParser output was not parseable: " + e.getMessage());
@@ -345,6 +346,7 @@ public final class HaxeLimeProjectInfoService implements Disposable {
   /// `config` holds the project's `<config>` values flattened to lime's dot
   /// keys (`air.output-directory`), as the tool reports them.
   private record LimeParserOutput(Map<String, String> haxedefs,
+                                  Map<String, String> remaps,
                                   List<ParserHaxelib> haxelibs,
                                   List<String> sources,
                                   ParserApp app,
@@ -352,6 +354,7 @@ public final class HaxeLimeProjectInfoService implements Disposable {
 
     private LimeParserOutput {
       haxedefs = haxedefs != null ? haxedefs : Map.of();
+      remaps = remaps != null ? remaps : Map.of();
       haxelibs = haxelibs != null ? haxelibs : List.of();
       sources = sources != null ? sources : List.of();
       app = app != null ? app : new ParserApp(null, null);
