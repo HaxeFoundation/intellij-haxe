@@ -643,6 +643,13 @@ public final class HaxeResolveChecks {
     return null;
   }
 
+  static List<? extends PsiElement> checkIsStdPrefix(HaxeReference reference, String referenceText) {
+    if (!"std".equals(referenceText)) return null;
+    if (!(reference.getParent() instanceof HaxeReferenceExpression qualified) || qualified.getFirstChild() != reference) return null;
+    PsiElement rootPackage = HaxeProjectModel.fromElement(reference).getStdPackage().getBasePsi();
+    return rootPackage == null ? null : List.of(rootPackage);
+  }
+
   // checks if we are attempting to  assign an enum type, this makes sure we chose the enum value and not competing class names
   static List<? extends PsiElement> checkEnumMemberHints(HaxeReference reference) {
     if (reference instanceof HaxeReferenceExpressionImpl) {
