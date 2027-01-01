@@ -172,6 +172,12 @@ public class HaxeProjectModel {
   }
 
   @Nullable
+  public HaxeFileModel findModule(@NotNull String packageName, @NotNull String moduleName) {
+    List<HaxeSourceRootModel> roots = getRoots();
+    return roots.isEmpty() ? null : new HaxePackageModel(roots.getFirst(), packageName, null).getFileModel(moduleName);
+  }
+
+  @Nullable
   public HaxePackageModel resolvePackage(FullyQualifiedInfo info) {
     return resolvePackage(info, null);
   }

@@ -178,6 +178,12 @@ public class HaxeExpressionUsageUtil {
     return false;
   }
 
+  public static boolean isOpenTypeParameter(@Nullable SpecificTypeReference type, @NotNull PsiElement usageSite) {
+    return type instanceof SpecificHaxeClassReference reference
+           && reference.isTypeParameter()
+           && !declaredByEnclosingClassOrMethod(reference, usageSite);
+  }
+
   private static boolean declaredByEnclosingClassOrMethod(SpecificHaxeClassReference typeParameter, PsiElement usageSite) {
     HaxeClassModel model = typeParameter.getHaxeClassReference().classModel;
     if (model == null) return false;
