@@ -3,6 +3,7 @@ package com.intellij.plugins.haxe.model.evaluator;
 import com.intellij.openapi.util.LowMemoryWatcher;
 import com.intellij.openapi.util.RecursionGuard;
 import com.intellij.openapi.util.RecursionManager;
+import com.intellij.plugins.haxe.lang.psi.HaxeResolveResult;
 import com.intellij.plugins.haxe.model.type.HaxeGenericResolver;
 import com.intellij.plugins.haxe.model.type.ResultHolder;
 import com.intellij.plugins.haxe.model.type.SpecificTypeReference;
@@ -10,6 +11,7 @@ import com.intellij.psi.PsiElement;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
@@ -44,6 +46,52 @@ public class HaxeExpressionEvaluatorCacheService  {
     });
   }
 
+  private static final int MAX_COMPUTATIONS = 16;
+
+  private static final class UnstoredAnswers {
+    final Map<EvaluationKey, UnstoredAnswer> byKey = new HashMap<>();
+    final Map<PsiElement, Integer> failedClassLookups = new HashMap<>();
+    int depth;
+
+    void leave() {
+      if (--depth > 0) return;
+      byKey.clear();
+      failedClassLookups.clear();
+    }
+  }
+
+  private record UnstoredAnswer(@NotNull ResultHolder holder, int computations) {}
+
+  private static final ThreadLocal<UnstoredAnswers> unstoredAnswers = ThreadLocal.withInitial(UnstoredAnswers::new);
+
+  private static void rememberUnstored(@NotNull EvaluationKey key, @NotNull ResultHolder holder) {
+    Map<EvaluationKey, UnstoredAnswer> answers = unstoredAnswers.get().byKey;
+    UnstoredAnswer previous = answers.get(key);
+    if (previous == null) {
+      answers.put(key, new UnstoredAnswer(holder, 1));
+      return;
+    }
+    boolean worse = holder.containsUnknownTypes() && !previous.holder().containsUnknownTypes();
+    answers.put(key, new UnstoredAnswer(worse ? previous.holder() : holder, previous.computations() + 1));
+  }
+
+  public static @NotNull HaxeResolveResult classOf(@NotNull PsiElement reference, @NotNull Supplier<HaxeResolveResult> compute) {
+    UnstoredAnswers answers = unstoredAnswers.get();
+    if (answers.failedClassLookups.getOrDefault(reference, 0) >= MAX_COMPUTATIONS) {
+      HaxeEvaluationTaint.taint();
+      return HaxeResolveResult.EMPTY;
+    }
+    answers.depth++;
+    try {
+      HaxeResolveResult result = compute.get();
+      if (result.getHaxeClass() == null && !result.isFunctionType()) answers.failedClassLookups.merge(reference, 1, Integer::sum);
+      return result;
+    }
+    finally {
+      answers.leave();
+    }
+  }
+
   public @NotNull ResultHolder handleWithResultCaching(@NotNull final PsiElement element,
                                                        @NotNull final HaxeExpressionEvaluatorContext context,
                                                        @Nullable final HaxeGenericResolver resolver) {
@@ -60,6 +108,25 @@ public class HaxeExpressionEvaluatorCacheService  {
       return cached;
     }
 
+    UnstoredAnswers answers = unstoredAnswers.get();
+    UnstoredAnswer unstored = answers.byKey.get(key);
+    if (unstored != null && unstored.computations() >= MAX_COMPUTATIONS) {
+      HaxeEvaluationTaint.taint();
+      return unstored.holder().duplicate();
+    }
+    answers.depth++;
+    try {
+      return computeAndStore(key, element, context, resolver);
+    }
+    finally {
+      answers.leave();
+    }
+  }
+
+  private @NotNull ResultHolder computeAndStore(@NotNull EvaluationKey key,
+                                                @NotNull PsiElement element,
+                                                @NotNull HaxeExpressionEvaluatorContext context,
+                                                @Nullable HaxeGenericResolver resolver) {
     // The stamp distinguishes COMPLETE results from guard-truncated ones: any
     // recursion guard firing beneath this point makes mayCacheNow() false, and
     // such a result is only valid for this exact evaluation stack. The taint
@@ -71,7 +138,11 @@ public class HaxeExpressionEvaluatorCacheService  {
     RecursionGuard.StackStamp stamp = RecursionManager.markStack();
     long taintMark = HaxeEvaluationTaint.mark();
     ResultHolder holder = _handle(element, context, resolver);
-    if (holder == null) return SpecificTypeReference.getUnknown(element).createHolder();
+    if (holder == null) {
+      ResultHolder unknown = SpecificTypeReference.getUnknown(element).createHolder();
+      rememberUnstored(key, unknown);
+      return unknown;
+    }
     boolean complete = stamp.mayCacheNow() && !HaxeEvaluationTaint.taintedSince(taintMark);
     if (complete && holder.isCacheable()) {
       boolean isUnknown = holder.isUnknown();
@@ -89,8 +160,10 @@ public class HaxeExpressionEvaluatorCacheService  {
 
       if (cacheableSuccess || cacheableFailure) {
         cacheMap.put(key, holder);
+        return holder;
       }
     }
+    rememberUnstored(key, holder);
     return holder;
 
   }

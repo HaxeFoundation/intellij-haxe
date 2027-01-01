@@ -276,6 +276,7 @@ public final class HaxeResolver implements ResolveCache.AbstractResolver<HaxeRef
     if (result == null) result = checkGlobalAlias(reference, referenceText);
     if (result == null) result = checkIsLocalModule(reference);
     if (result == null) result = checkIsMetadataSpecial(reference);
+    if (result == null && !reentrant) result = checkExpectedEnum(reference);
 
     if(result == null) {
       // check if this can be a switch extract variable,

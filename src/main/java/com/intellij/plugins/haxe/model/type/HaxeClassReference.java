@@ -24,6 +24,7 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.plugins.haxe.lang.psi.*;
 import com.intellij.plugins.haxe.model.HaxeClassModel;
 import com.intellij.plugins.haxe.util.HaxeResolveUtil;
+import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileWithId;
 import com.intellij.psi.PsiElement;
@@ -44,6 +45,7 @@ public class HaxeClassReference {
   private final boolean isTypeParameter;
   /** The key {@link HaxeGenericResolver#toCacheString()} uses for this class; computed once. */
   private String cacheKey;
+  private long missedAt = -1;
 
   public HaxeClassReference(@NotNull HaxeClassModel classModel, @NotNull PsiElement elementContext) {
     this.name = getClassName(classModel);
@@ -121,7 +123,10 @@ public class HaxeClassReference {
     if (this.clazz != null) return clazz;
     // no real HaxeClass exists for type parameters (only HaxeClassWrapperForTypeParameter  synthetically created)
     if (this.isTypeParameter) return null;
+    long modificationCount = elementContext.getManager().getModificationTracker().getModificationCount();
+    if (missedAt == modificationCount) return null;
     clazz = HaxeResolveUtil.findClassByQName(name, elementContext);
+    if (clazz == null && !DumbService.isDumb(elementContext.getProject())) missedAt = modificationCount;
 //    if (clazz == null) {
 //      clazz = HaxeResolveUtil.tryResolveClassByQName(elementContext);
       // Null is a legitimate answer in the case of Dynamic or Unknown.
