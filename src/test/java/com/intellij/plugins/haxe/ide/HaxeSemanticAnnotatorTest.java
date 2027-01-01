@@ -1056,6 +1056,13 @@ public class HaxeSemanticAnnotatorTest extends HaxeSemanticAnnotatorTestBase {
     }
 
     @Test
+    @DisplayName("nullable of a nullable type argument")
+    public void testNullableOfNullable() throws Exception {
+      myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
+      doTestNoFixWithWarnings();
+    }
+
+    @Test
     @DisplayName("no incompatible type error on map")
     public void testNoIncompatibleTypeErrorOnMap() throws Exception {
       doTestNoFixWithWarnings();
