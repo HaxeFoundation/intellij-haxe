@@ -1299,10 +1299,10 @@ public class HaxeResolveUtil {
 
   @NotNull
   public static List<PsiElement> searchInImports(HaxeFileModel file, String name) {
-    List<PsiElement> results = new ArrayList<>();
+    Set<PsiElement> results = new LinkedHashSet<>();
     results.addAll(searchInSpecifiedImports(file, name));
     results.addAll(searchInDirectoryImports(file, name));
-    return results;
+    return new ArrayList<>(results);
   }
 
   @NotNull
