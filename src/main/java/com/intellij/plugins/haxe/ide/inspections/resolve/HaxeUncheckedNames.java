@@ -3,15 +3,21 @@ package com.intellij.plugins.haxe.ide.inspections.resolve;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.plugins.haxe.lang.lexer.HaxeTokenTypes;
 import com.intellij.plugins.haxe.lang.psi.*;
+import com.intellij.plugins.haxe.metadata.psi.HaxeMeta;
+import com.intellij.plugins.haxe.metadata.psi.HaxeMetadataCompileTimeMeta;
+import com.intellij.plugins.haxe.metadata.psi.impl.HaxeMetadataTypeName;
 import com.intellij.plugins.haxe.model.HaxeAbstractClassModel;
 import com.intellij.plugins.haxe.model.HaxeClassModel;
+import com.intellij.plugins.haxe.model.HaxeFileModel;
 import com.intellij.plugins.haxe.model.HaxeGenericParamModel;
 import com.intellij.plugins.haxe.model.HaxeMethodModel;
+import com.intellij.plugins.haxe.model.HaxeProjectModel;
 import com.intellij.plugins.haxe.model.evaluator.HaxeExpressionEvaluator;
 import com.intellij.plugins.haxe.model.evaluator.HaxeExpressionUsageUtil;
 import com.intellij.plugins.haxe.model.type.ResultHolder;
 import com.intellij.plugins.haxe.model.type.SpecificHaxeClassReference;
 import com.intellij.plugins.haxe.model.type.SpecificTypeReference;
+import com.intellij.plugins.haxe.util.HaxeResolveUtil;
 import com.intellij.plugins.haxe.util.UsefulPsiTreeUtil;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiDirectoryContainer;
@@ -22,7 +28,16 @@ import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+import java.util.regex.Pattern;
+
 final class HaxeUncheckedNames {
+
+  private static final List<HaxeMetadataTypeName> META_NAMING_DECLARATIONS = List.of(
+    HaxeMeta.ACCESS, HaxeMeta.ALLOW, HaxeMeta.AUTO_BUILD, HaxeMeta.BUILD, HaxeMeta.FORWARD, HaxeMeta.FORWARD_STATICS,
+    HaxeMeta.GENERIC_BUILD, HaxeMeta.OVERLOAD, HaxeMeta.USING);
+
+  private static final List<HaxeMetadataTypeName> META_CALLING_MACROS = List.of(HaxeMeta.AUTO_BUILD, HaxeMeta.BUILD, HaxeMeta.GENERIC_BUILD);
 
   private static final int MAX_CONSTRAINTS = 20;
 
@@ -32,6 +47,7 @@ final class HaxeUncheckedNames {
   static boolean contains(@NotNull HaxeReferenceExpression reference) {
     return isInUntypedCode(reference)
            || isMemberOfOpenValue(reference)
+           || namesMacroModule(reference)
            || mayBeEnumValueOfUnknownParameter(reference);
   }
 
@@ -46,6 +62,29 @@ final class HaxeUncheckedNames {
 
   private static boolean hasUnknownParameters(@NotNull HaxeReferenceExpression function) {
     return function.resolve() == null && !contains(function);
+  }
+
+  static boolean isMetadataText(@NotNull PsiElement element) {
+    HaxeMetadataCompileTimeMeta meta = PsiTreeUtil.getParentOfType(element, HaxeMetadataCompileTimeMeta.class);
+    return meta != null && META_NAMING_DECLARATIONS.stream().noneMatch(meta::isType);
+  }
+
+  private static boolean namesMacroModule(@NotNull HaxeReferenceExpression reference) {
+    HaxeMetadataCompileTimeMeta meta = PsiTreeUtil.getParentOfType(reference, HaxeMetadataCompileTimeMeta.class);
+    if (meta == null || META_CALLING_MACROS.stream().noneMatch(meta::isType)) return false;
+    HaxeProjectModel project = HaxeProjectModel.fromElement(reference);
+    for (HaxeExpression name = reference; name != null; name = name instanceof HaxeReferenceExpression part ? receiverOf(part) : null) {
+      String text = name.getText();
+      String packageName = text.contains(".") ? StringUtil.getPackageName(text) : HaxeResolveUtil.getPackageName(reference.getContainingFile());
+      HaxeFileModel module = project.findModule(packageName, StringUtil.getShortName(text));
+      if (module != null) return name == reference || declares(module.getFile(), reference.getReferenceName());
+    }
+    return false;
+  }
+
+  private static boolean declares(@NotNull PsiFile file, @Nullable String name) {
+    return name != null
+           && Pattern.compile("\\b(?:function|class|abstract|interface|enum|typedef)\\s+" + Pattern.quote(name) + "\\b").matcher(file.getText()).find();
   }
 
   private static boolean isInUntypedCode(@NotNull PsiElement element) {
