@@ -199,6 +199,21 @@ public final class HaxeResolveChecks {
     return null;
   }
 
+  static List<? extends PsiElement> checkIsLocalVariable(@NotNull HaxeReference reference) {
+    if (!(reference instanceof HaxeReferenceExpression) || HaxeResolveUtil.getLeftReference(reference) != null) return null;
+    if (isInsidePatternMatcher(reference)) return null;
+    List<? extends PsiElement> found = checkByTreeWalk(reference);
+    if (found == null || found.size() != 1) return null;
+    PsiElement declaration = found.getFirst().getParent();
+    if (!(declaration instanceof HaxeLocalVarDeclaration) && !(declaration instanceof HaxeParameter)
+        && !(declaration instanceof HaxeValueIterator) && !(declaration instanceof HaxeIteratorkey) && !(declaration instanceof HaxeIteratorValue)) {
+      return null;
+    }
+    HaxeSwitchCase switchCase = PsiTreeUtil.getParentOfType(reference, HaxeSwitchCase.class);
+    if (switchCase != null && !PsiTreeUtil.isAncestor(switchCase, declaration, true)) return null;
+    return found;
+  }
+
   // Experimental
   // attempt at correctly resolve types that are not in import statements when valueExpressions
   // are used as parameters or assigned to other classes.
