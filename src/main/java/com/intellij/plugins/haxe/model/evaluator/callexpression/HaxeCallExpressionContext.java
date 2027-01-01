@@ -6,6 +6,9 @@ import com.intellij.openapi.util.TextRange;
 import com.intellij.plugins.haxe.HaxeBundle;
 import com.intellij.plugins.haxe.lang.psi.*;
 import com.intellij.plugins.haxe.lang.psi.impl.HaxeTypeParameterDeclaration;
+import com.intellij.plugins.haxe.model.HaxeBaseMemberModel;
+import com.intellij.plugins.haxe.model.HaxeClassModel;
+import com.intellij.plugins.haxe.model.HaxeMethodModel;
 import com.intellij.plugins.haxe.model.evaluator.assign.AssignExplanation;
 import com.intellij.plugins.haxe.model.evaluator.assign.HaxeAssignEvaluation;
 import com.intellij.plugins.haxe.model.evaluator.assign.HaxeTypeCompatible;
@@ -27,6 +30,7 @@ import com.intellij.plugins.haxe.model.evaluator.HaxeEvaluationTaint;
 public class HaxeCallExpressionContext {
 
     private static final RecursionGuard<RecursionKey> callExpressionAssignRecursionGuard = RecursionManager.createGuard("callExpressionAssignRecursionGuard");
+    private static final RecursionGuard<RecursionKey> structureBindingRecursionGuard = RecursionManager.createGuard("structureBindingRecursionGuard");
     // enumValue.Match allows patterns and have different rules
     public boolean isEnumValueMatchCallExpression;
     public boolean isInEnumValueMatchArgument;
@@ -271,7 +275,7 @@ public class HaxeCallExpressionContext {
             }
             //
             SpecificTypeReference originalParameterType = reachedRestParameter  && !isBindCall ? parameterModel.getRestType() : parameterModel.getType();
-            parameterType = tryResolve(combinedResolver, originalParameterType, null);
+            parameterType = tryResolve(combinedResolver.withoutUnknowns(), originalParameterType, null);
             argumentType = tryResolve(argumentResolver, argumentModel.getType(), isConstructor? null : parameterType);
 
             // a hole is the querying argument of an evaluate-with-hole call:
@@ -411,6 +415,40 @@ public class HaxeCallExpressionContext {
 
 
 
+    @Nullable
+    private TypeConstraintMismatch bindThroughStructure(SpecificHaxeClassReference argumentType, HaxeGenericResolver argumentResolver,
+                                                        SpecificHaxeClassReference parameterType, HaxeGenericResolver parameterResolver) {
+        if (!(parameterType.fullyResolveTypeDefAndUnwrapNullTypeReference() instanceof SpecificHaxeClassReference structure)) return null;
+        if (!(argumentType.fullyResolveTypeDefAndUnwrapNullTypeReference() instanceof SpecificHaxeClassReference value)) return null;
+        HaxeClassModel structureModel = structure.getHaxeClassModel();
+        HaxeClassModel valueModel = value.getHaxeClassModel();
+        if (structureModel == null || valueModel == null || !structureModel.isAnonymous()) return null;
+
+        RecursionKey key = new RecursionKey(valueModel.haxeClass, structureModel.haxeClass);
+        return HaxeEvaluationTaint.computeOrTaint(structureBindingRecursionGuard, key, false, () -> {
+            TypeConstraintMismatch mismatch = null;
+            for (HaxeBaseMemberModel member : structureModel.getAllMembers(structure.getGenericResolver())) {
+                HaxeBaseMemberModel implementation = valueModel.getMember(member.getName(), value.getGenericResolver());
+                SpecificTypeReference expected = getMemberType(member, structure);
+                SpecificTypeReference actual = implementation == null ? null : getMemberType(implementation, value);
+                if (expected == null || actual == null) continue;
+                TypeConstraintMismatch newMiss = updateResolverIfNecessary(actual, argumentResolver, expected, parameterResolver);
+                if (newMiss != null) mismatch = newMiss;
+            }
+            return mismatch;
+        });
+    }
+
+    @Nullable
+    private static SpecificTypeReference getMemberType(@NotNull HaxeBaseMemberModel member, @NotNull SpecificHaxeClassReference owner) {
+        HaxeClassModel declaringClass = member.getDeclaringClass();
+        HaxeGenericResolver resolver = owner.getGenericResolver();
+        if (declaringClass != null) resolver = resolver.translateFromTo(owner.getHaxeClass(), declaringClass.haxeClass);
+        if (member instanceof HaxeMethodModel method) return method.getFunctionType(resolver);
+        ResultHolder type = member.getResultType(resolver);
+        return type == null ? null : type.getType();
+    }
+
     public TypeConstraintMismatch updateResolverIfNecessary(SpecificTypeReference argumentType, HaxeGenericResolver argumentResolver,
                                            SpecificTypeReference parameterType, HaxeGenericResolver parameterResolver) {
 
@@ -485,6 +523,9 @@ public class HaxeCallExpressionContext {
                                     }
                                 }
                             }
+                        }
+                        else {
+                            mismatch = bindThroughStructure(argumentClassReference, argumentResolver, parameterClassReference, parameterResolver);
                         }
                     }
                 }
