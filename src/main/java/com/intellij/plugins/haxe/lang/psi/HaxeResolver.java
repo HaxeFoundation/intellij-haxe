@@ -229,6 +229,7 @@ public final class HaxeResolver implements ResolveCache.AbstractResolver<HaxeRef
     // NOTE: always Keep checkIsType  high up, it is used a lot (ex. when resolving type for HaxeType)
     // and moving it down the stack will only result in unnecessary overhead and potential recursion problems
     if (result == null) result = checkIsType(reference); //HaxeReferenceExpression
+    if (result == null) result = checkIsLocalVariable(reference);
     // the chain and enum-hint checks EVALUATE expressions, which is what
     // re-enters an in-progress resolve of this same reference - the
     // restricted (reentrant) pipeline skips them so tree-walk still answers
