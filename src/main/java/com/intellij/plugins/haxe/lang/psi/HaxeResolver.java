@@ -266,6 +266,7 @@ public final class HaxeResolver implements ResolveCache.AbstractResolver<HaxeRef
     if (result == null) result = checkIsClassName(reference, referenceText);
     if (result == null) result = checkCaptureVar(reference);
     if (result == null) result = checkSwitchOnEnum(reference);
+    if (result == null && !reentrant) result = checkComparedEnum(reference);
     if (result == null) result = checkIsFakeReference(reference, referenceText);
     // a type position never names an inherited member; the member walk would
     // resolve the enclosing class's supertypes, which are type positions
