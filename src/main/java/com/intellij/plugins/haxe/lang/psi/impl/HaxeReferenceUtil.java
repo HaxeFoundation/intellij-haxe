@@ -8,6 +8,7 @@ import com.intellij.plugins.haxe.model.HaxeParameterModel;
 import com.intellij.plugins.haxe.model.evaluator.HaxeExpressionEvaluator;
 import com.intellij.plugins.haxe.model.type.ResultHolder;
 import com.intellij.plugins.haxe.model.type.SpecificHaxeClassReference;
+import com.intellij.plugins.haxe.model.type.SpecificTypeReference;
 import com.intellij.plugins.haxe.util.HaxeResolveUtil;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiReference;
@@ -163,7 +164,10 @@ public class HaxeReferenceUtil {
 
     public static ResultHolder wrapTypeInClassOrEnum(PsiElement element, HaxeClass haxeClass) {
         // wrap in Class<> or Enum<>
-        SpecificHaxeClassReference originalClass = SpecificHaxeClassReference.withoutGenerics(haxeClass.getModel().getReference());
+        ResultHolder[] openParameters = haxeClass.getModel().getGenericParams().stream()
+                .map(parameter -> SpecificTypeReference.getUnknown(element).createHolder())
+                .toArray(ResultHolder[]::new);
+        SpecificHaxeClassReference originalClass = SpecificHaxeClassReference.withGenerics(haxeClass.getModel().getReference(), openParameters);
         SpecificHaxeClassReference wrappedClass =
                 SpecificHaxeClassReference.getStdClass(haxeClass.isEnum() ? ENUM : CLASS, element,
                         new ResultHolder[]{new ResultHolder(originalClass)});

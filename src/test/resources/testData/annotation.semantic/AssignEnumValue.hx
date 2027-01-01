@@ -13,7 +13,7 @@ class AssignEnumValue {
 
 		var wrong1:EnumValue = <error descr="Incompatible type: Enum<MyEnum> should be EnumValue">MyEnum</error>;
 		// expression is read it as  x < y, so it thinks its a bool expression (not sure if we want this error or not)
-		var wrong2:EnumValue = <error descr="Unable to apply operator < for types Class<Enum> and Enum<MyEnum>">Enum<MyEnum</error>><error descr="<expression> expected, got ';'">;</error>
+		var wrong2:EnumValue = <error descr="Unable to apply operator < for types Class<Enum<unknown>> and Enum<MyEnum>">Enum<MyEnum</error>><error descr="<expression> expected, got ';'">;</error>
 
 			// empty constrctor tests
 		var ok6:EnumValue = MyEnum.EMPTY_CONSTRUCTOR; // this is the correct way to use "EMPTY_CONSTRUCTOR()"
