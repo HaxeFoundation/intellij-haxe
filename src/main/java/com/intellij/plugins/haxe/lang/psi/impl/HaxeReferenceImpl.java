@@ -862,11 +862,10 @@ abstract public class HaxeReferenceImpl extends HaxeStubBasedPsiElementBase<Haxe
         }
       }
 
-      // RestParameter can have a normal typeTag but the argument is treated as an array, so we have to wrap it in an array
       if (isType(resolve, HaxeRestParameter.class)) {
         HaxeTypeTag tag = ((HaxeParameter)resolve).getTypeTag();
         ResultHolder type = HaxeTypeResolver.getTypeFromTypeTag(tag, resolve);
-        return SpecificTypeReference.getStdClass(ARRAY, resolve, new ResultHolder[]{type}).asResolveResult();
+        return SpecificTypeReference.getRestArguments(type, resolve).asResolveResult();
       }
       if (isType(resolve, HaxeParameter.class)) {
         // check if  type parameters has multiple constraints and try to unify

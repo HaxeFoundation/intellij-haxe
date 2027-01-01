@@ -665,8 +665,6 @@ public class HaxeExpressionEvaluatorHandlers {
 
   static ResultHolder handleSpreadExpression(HaxeGenericResolver resolver, HaxeSpreadExpression spreadExpression) {
     HaxeExpression expression = spreadExpression.getExpression();
-    // we treat restParameters as arrays, so we need to "unwrap" the array to get the correct type.
-    // (currently restParameters and Arrays are the only types you can spread afaik. and only in method calls)
     if (expression instanceof HaxeReferenceExpression referenceExpression) {
       ResultHolder type = HaxeTypeResolver.getPsiElementType(referenceExpression, resolver);
       if (type.isClassType()) {
@@ -2207,7 +2205,7 @@ public class HaxeExpressionEvaluatorHandlers {
   static ResultHolder handleRestParameter(HaxeRestParameter restParameter) {
     HaxeTypeTag tag = restParameter.getTypeTag();
     ResultHolder type = HaxeTypeResolver.getTypeFromTypeTag(tag, restParameter);
-    return new ResultHolder(SpecificTypeReference.getStdClass(ARRAY, restParameter, new ResultHolder[]{type}));
+    return new ResultHolder(SpecificTypeReference.getRestArguments(type, restParameter));
   }
 
   static ResultHolder handleIdentifier(HaxeExpressionEvaluatorContext context, HaxeIdentifier identifier) {

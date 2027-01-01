@@ -23,6 +23,7 @@ import com.intellij.openapi.progress.ProgressIndicatorProvider;
 import com.intellij.plugins.haxe.lang.psi.*;
 import com.intellij.plugins.haxe.lang.psi.impl.HaxeDummyASTNode;
 import com.intellij.plugins.haxe.lang.psi.impl.HaxePsiCompositeElementImpl;
+import com.intellij.plugins.haxe.util.HaxeResolveUtil;
 import com.intellij.plugins.haxe.model.*;
 import com.intellij.plugins.haxe.model.evaluator.HaxeExpressionEvaluatorContext;
 import com.intellij.plugins.haxe.model.evaluator.HaxeIterationProtocol;
@@ -167,6 +168,13 @@ public abstract class SpecificTypeReference {
   public static SpecificHaxeClassReference getStdClass(@NotNull String mapClass, @NotNull PsiElement context, @NotNull ResultHolder[] specifics) {
     final HaxeClassReference classReference = getStdClassReference(mapClass, context);
     return SpecificHaxeClassReference.withGenerics(classReference, specifics, null);
+  }
+
+  public static SpecificHaxeClassReference getRestArguments(@NotNull ResultHolder argumentType, @NotNull PsiElement context) {
+    HaxeClass restClass = HaxeResolveUtil.findClassByQName(SpecificHaxeClassReference.REST, context);
+    ResultHolder[] specifics = {argumentType};
+    if (restClass == null) return getStdClass(ARRAY, context, specifics);
+    return SpecificHaxeClassReference.withGenerics(new HaxeClassReference(restClass.getModel(), context), specifics, null);
   }
 
   public static SpecificHaxeClassReference getVoid(@NotNull PsiElement context) {

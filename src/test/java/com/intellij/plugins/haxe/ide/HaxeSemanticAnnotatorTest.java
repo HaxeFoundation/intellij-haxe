@@ -1402,6 +1402,13 @@ public class HaxeSemanticAnnotatorTest extends HaxeSemanticAnnotatorTestBase {
     }
 
     @Test
+    @DisplayName("rest argument members")
+    public void testRestArgumentMembers() throws Exception {
+      myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
+      doTestNoFixWithWarnings();
+    }
+
+    @Test
     @DisplayName("super constructor")
     public void testSuperConstructor() throws Throwable {
       myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
