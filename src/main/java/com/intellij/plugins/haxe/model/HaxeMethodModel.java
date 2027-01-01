@@ -169,6 +169,10 @@ public class HaxeMethodModel extends HaxeMemberModel implements HaxeExposableMod
     return HaxeMetadataUtils.hasMeta(getBasePsi(), HaxeMeta.ARRAY_ACCESS);
   }
 
+  public boolean isImplicitCastFrom() {
+    return HaxeMetadataUtils.hasMeta(getBasePsi(), HaxeMeta.FROM);
+  }
+
   @Override
   public String getPresentableText(HaxeMethodContext context) {
     return getPresentableText(context, null);
