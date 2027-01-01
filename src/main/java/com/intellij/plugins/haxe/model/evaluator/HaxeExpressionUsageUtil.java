@@ -178,6 +178,12 @@ public class HaxeExpressionUsageUtil {
     return false;
   }
 
+  public static boolean isOpenTypeParameter(@Nullable SpecificTypeReference type, @NotNull PsiElement usageSite) {
+    return type instanceof SpecificHaxeClassReference reference
+           && reference.isTypeParameter()
+           && !declaredByEnclosingClassOrMethod(reference, usageSite);
+  }
+
   private static boolean declaredByEnclosingClassOrMethod(SpecificHaxeClassReference typeParameter, PsiElement usageSite) {
     HaxeClassModel model = typeParameter.getHaxeClassReference().classModel;
     if (model == null) return false;
@@ -559,10 +565,34 @@ public class HaxeExpressionUsageUtil {
     return null;
   }
 
+  private static @NotNull ResultHolder withoutOpenTypeParameters(@NotNull ResultHolder found,
+                                                                 @NotNull SpecificHaxeClassReference current,
+                                                                 @NotNull PsiElement usageSite) {
+    SpecificHaxeClassReference foundType = found.getClassType();
+    if (foundType == null) return found;
+    ResultHolder[] currentSpecifics = current.getSpecifics();
+    ResultHolder[] specifics = foundType.getSpecifics().clone();
+    if (specifics.length != currentSpecifics.length) return found;
+    boolean changed = false;
+    for (int i = 0; i < specifics.length; i++) {
+      if (!isOpenTypeParameter(specifics[i].getType(), usageSite)) continue;
+      specifics[i] = currentSpecifics[i];
+      changed = true;
+    }
+    return changed ? SpecificHaxeClassReference.withGenerics(foundType.getHaxeClassReference(), specifics).createHolder() : found;
+  }
+
+  private static @Nullable HaxeMethod findMethod(@Nullable SpecificHaxeClassReference type, @Nullable String name) {
+    HaxeClassModel model = type == null ? null : type.getHaxeClassModel();
+    HaxeMethodModel method = model == null || name == null ? null : model.getMethod(name, type.getGenericResolver());
+    return method == null ? null : method.getMethod();
+  }
+
   private static @Nullable ResultHolder tryFindTypeFromMethodCallOnReference(ResultHolder resultHolder, HaxeReferenceExpression referenceExpression) {
 
 
     PsiElement resolved = referenceExpression.resolve();
+    if (resolved == null) resolved = findMethod(resultHolder.getClassType(), referenceExpression.getReferenceName());
     if (resolved instanceof HaxeMethodDeclaration methodDeclaration
         && referenceExpression.getParent() instanceof HaxeCallExpression callExpression) {
 
@@ -577,7 +607,7 @@ public class HaxeExpressionUsageUtil {
             HaxeGenericResolver translatedResolver = resolverFromCallExpression.translateFromTo(methodDeclaringClass, classType.getHaxeClass());
             ResultHolder resolve = translatedResolver.resolve(classType.replaceUnknownsWithTypeParameter());
             if (resolve != null) {
-              return resolve;
+              return withoutOpenTypeParameters(resolve, classType, referenceExpression);
             }
           }
         }
