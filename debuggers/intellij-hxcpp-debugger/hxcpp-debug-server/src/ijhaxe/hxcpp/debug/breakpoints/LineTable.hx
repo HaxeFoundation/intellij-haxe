@@ -59,13 +59,13 @@ class LineTable {
 	}
 
 	/**
-		The executable lines of the table file that best matches `sourcePath`,
-		using the same suffix matching as for the runtime file keys. Null when
-		the table knows no such file; the caller then checks only the file.
+		The executable lines of the file the program was compiled from as
+		`compiledPath`. Null when the table knows no such file; the caller then
+		checks only the file.
 	**/
-	public function linesFor(sourcePath:String):Null<Array<Int>> {
-		var file = matcher.resolve(sourcePath);
-		return file == null ? null : linesByFile.get(file);
+	public function linesFor(compiledPath:String):Null<Array<Int>> {
+		var file = matcher.resolve(compiledPath);
+		return file != null && FileMatcher.sameFile(file, compiledPath) ? linesByFile.get(file) : null;
 	}
 
 	/** True when sorted `lines` contains `line` (binary search). **/
