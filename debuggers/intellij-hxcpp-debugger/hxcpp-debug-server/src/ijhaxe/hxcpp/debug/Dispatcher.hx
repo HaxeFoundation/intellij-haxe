@@ -474,6 +474,14 @@ class Dispatcher {
 
 	function emitDebugEvent(event:DebugEvent):Void {
 		switch (event) {
+			case ScriptLoaded(release):
+				try {
+					rebindBreakpoints();
+				} catch (e:Dynamic) {
+					release();
+					throw e;
+				}
+				release();
 			case ThreadCreated(threadNumber):
 				sendEvent("thread", {reason: "started", threadId: threadNumber});
 			case ThreadTerminated(threadNumber):
@@ -770,6 +778,13 @@ class Dispatcher {
 	// Runtime file key (the short "Main.hx") -> absolute path, built from the
 	// index-aligned files() and filesFullPath() tables on first use.
 	var fullPaths:Null<Map<String, String>> = null;
+
+	function rebindBreakpoints():Void {
+		fullPaths = null;
+		for (breakpoint in breakpoints.scriptLoaded(LineTable.fromLoadedScript())) {
+			sendEvent("breakpoint", {reason: "changed", breakpoint: breakpoint});
+		}
+	}
 
 	function fullPathFor(fileKey:String):String {
 		if (fullPaths == null) {

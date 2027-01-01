@@ -33,6 +33,8 @@ interface DebuggerApi {
 	**/
 	function setEventHandler(handler:DebugEvent->Void):Void;
 
+	function setScriptLoadedHandler(handler:Void->Void):Void;
+
 	/** All live threads with their current status and stacks. */
 	function threads():Array<DebugThread>;
 
@@ -93,6 +95,7 @@ interface DebuggerApi {
 
 /** A runtime notification, handed over to the server thread. */
 enum DebugEvent {
+	ScriptLoaded(release:Void->Void);
 	ThreadCreated(threadNumber:Int);
 	ThreadTerminated(threadNumber:Int);
 	// the runtime's "started": the thread is running again after a stop

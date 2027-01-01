@@ -17,6 +17,7 @@ import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * StAX parser for XML-based Haxe project files (Lime/OpenFL project.xml, NMML),
@@ -26,6 +27,8 @@ import java.util.Locale;
  */
 @CustomLog
 public final class ProjectXmlParser {
+
+  private static final Set<String> ASSET_ELEMENTS = Set.of("assets", "icon", "library", "template", "templatepath");
 
   private ProjectXmlParser() {
   }
@@ -128,6 +131,26 @@ public final class ProjectXmlParser {
       if (log.isDebugEnabled()) log.debug("Failed to parse project xml: " + e.getMessage());
     }
     return List.copyOf(includes);
+  }
+
+  @NotNull
+  public static List<String> parseAssetPaths(@NotNull String content) {
+    List<String> paths = new ArrayList<>();
+    try {
+      XMLStreamReader reader = readerOf(content);
+      while (reader.hasNext()) {
+        if (reader.next() != XMLStreamConstants.START_ELEMENT) continue;
+        if (!ASSET_ELEMENTS.contains(reader.getLocalName().toLowerCase(Locale.ROOT))) continue;
+        String path = pathOrLegacyName(reader);
+        if (path != null) {
+          paths.add(path);
+        }
+      }
+    }
+    catch (XMLStreamException e) {
+      if (log.isDebugEnabled()) log.debug("Failed to parse project xml: " + e.getMessage());
+    }
+    return List.copyOf(paths);
   }
 
   @Nullable

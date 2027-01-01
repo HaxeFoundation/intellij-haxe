@@ -67,7 +67,7 @@ public final class HxmlFileParser {
   public static final Set<String> COMMAND_FLAGS = Set.of("-cmd", "--cmd");
 
   private static final Set<String> LIBRARY_FLAGS = Set.of("-lib", "--library", "-L");
-  private static final Set<String> CLASSPATH_FLAGS = Set.of("-cp", "-p", "--class-path");
+  public static final Set<String> CLASSPATH_FLAGS = Set.of("-cp", "-p", "--class-path");
   /** The debug flag's two spellings; the flag defines {@link #DEBUG_DEFINE_NAME} as {@code -D debug} would. */
   public static final Set<String> DEBUG_FLAGS = Set.of("-debug", "--debug");
   public static final String DEBUG_DEFINE_NAME = "debug";

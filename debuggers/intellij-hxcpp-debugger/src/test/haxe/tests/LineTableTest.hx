@@ -7,6 +7,7 @@ class LineTableTest {
 		parsesRowsAndAnswersMembership(assert);
 		resolvesBySuffixLikeTheRuntimeKeys(assert);
 		aFileOfTheSameNameElsewhereIsUnknown(assert);
+		newerRowsReplaceOlderOnes(assert);
 		malformedRowsAreSkipped(assert);
 	}
 
@@ -33,6 +34,13 @@ class LineTableTest {
 
 	static function aFileOfTheSameNameElsewhereIsUnknown(assert:Assert):Void {
 		assert.isTrue(table().linesFor("C:/build/script/Main.hx") == null, "another folder's Main.hx has no lines here");
+	}
+
+	static function newerRowsReplaceOlderOnes(assert:Assert):Void {
+		var merged = table().withNewer(LineTable.parse("C:/build/src/Main.hx|4\n"));
+		assert.isTrue(LineTable.hasLine(merged.linesFor("C:/build/src/Main.hx"), 4), "the newer row counts");
+		assert.isTrue(!LineTable.hasLine(merged.linesFor("C:/build/src/Main.hx"), 3), "the older one is gone");
+		assert.isTrue(merged.linesFor("C:/build/src/pack/Util.hx") != null, "other files keep their rows");
 	}
 
 	static function malformedRowsAreSkipped(assert:Assert):Void {

@@ -66,6 +66,11 @@ class NativeDebuggerApi implements DebuggerApi {
 			});
 	}
 
+	public function setScriptLoadedHandler(handler:Void->Void):Void {
+		var onLoaded:Dynamic = handler;
+		untyped __cpp__("\n#ifdef HXCPP_DBG_ON_SCRIPT_LOADED\n__hxcpp_dbg_setOnScriptLoadedFunction({0});\n#endif\n", onLoaded);
+	}
+
 	public function threads():Array<DebugThread> {
 		return Debugger.getThreadInfos();
 	}

@@ -19,6 +19,7 @@ import com.intellij.plugins.haxe.v2.runconfig.HaxeActionBeforeRunTaskProvider;
 import com.intellij.util.execution.ParametersListUtil;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import lombok.Getter;
 import org.jdom.Element;
 import org.jetbrains.annotations.NotNull;
@@ -93,7 +94,10 @@ public abstract class DapExecutableRunConfigurationBase extends DapRunConfigurat
   // --- resolution ---
 
   public Path resolveExecutable() throws ExecutionException {
-    Path executable = resolveExecutableOrNull();
+    return existingExecutable(resolveExecutableOrNull());
+  }
+
+  protected @NotNull Path existingExecutable(@Nullable Path executable) throws ExecutionException {
     if (executable == null && usesBuiltExecutable()) {
       throw new ExecutionException(HaxeDebuggerBundle.message("hxcpp.runner.executable.unresolved"));
     }
@@ -136,15 +140,19 @@ public abstract class DapExecutableRunConfigurationBase extends DapRunConfigurat
 
   /** The executable invocation for this configuration (debug runners add env vars on top). */
   public GeneralCommandLine createCommandLine() throws ExecutionException {
-    Path executable = resolveExecutable();
-    Path workDir = resolveWorkingDirectory();
+    return commandLineFor(resolveExecutable(), resolveWorkingDirectory());
+  }
+
+  protected @NotNull GeneralCommandLine commandLineFor(@NotNull Path executable, @Nullable Path workDir) throws ExecutionException {
     GeneralCommandLine commandLine = new GeneralCommandLine()
       .withExePath(executable.toString())
       .withWorkDirectory(workDir != null ? workDir.toString() : null);
-    if (!programArguments.isBlank()) {
-      commandLine.addParameters(ParametersListUtil.parse(programArguments));
-    }
+    commandLine.addParameters(programParameters(executable));
     return commandLine;
+  }
+
+  protected @NotNull List<String> programParameters(@NotNull Path executable) throws ExecutionException {
+    return programArguments.isBlank() ? List.of() : ParametersListUtil.parse(programArguments);
   }
 
   // --- persistence ---

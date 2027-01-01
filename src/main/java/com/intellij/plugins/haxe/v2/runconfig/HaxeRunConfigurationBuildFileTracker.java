@@ -7,6 +7,7 @@ import com.intellij.execution.configurations.RunConfiguration;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.newvfs.BulkFileListener;
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent;
+import com.intellij.plugins.haxe.runner.debugger.hxcpp.cppia.CppiaRunConfiguration;
 import com.intellij.plugins.haxe.v2.buildtools.settings.HaxeBuildFileMoveTracker.Move;
 import com.intellij.plugins.haxe.v2.buildtools.settings.HaxeBuildFileMoveTracker;
 import com.intellij.plugins.haxe.v2.buildtools.settings.HaxeStoredPaths;
@@ -47,6 +48,10 @@ public final class HaxeRunConfigurationBuildFileTracker implements BulkFileListe
     }
     if (configuration instanceof HaxeTestRunConfiguration test) {
       test.setBuildFilePath(HaxeStoredPaths.moved(test.getBuildFilePath(), move.oldPath(), move.newPath()));
+    }
+    if (configuration instanceof CppiaRunConfiguration cppia) {
+      cppia.setHostBuildFilePath(HaxeStoredPaths.moved(cppia.getHostBuildFilePath(), move.oldPath(), move.newPath()));
+      cppia.setScriptBuildFilePath(HaxeStoredPaths.moved(cppia.getScriptBuildFilePath(), move.oldPath(), move.newPath()));
     }
     for (BeforeRunTask<?> task : configuration.getBeforeRunTasks()) {
       if (task instanceof HaxeActionBeforeRunTaskProvider.Task step) {

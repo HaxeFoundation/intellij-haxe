@@ -71,6 +71,46 @@ class DispatcherTest {
 		smartStepFallsBackToStepOver(assert);
 		aUserBreakpointWinsTheSmartStepRace(assert);
 		aRejectedClassNameIsANoOpStopNotARunaway(assert);
+
+		aLoadedScriptVerifiesItsBreakpointsBeforeItRuns(assert);
+		aScriptLoadFaultStillReleasesTheProgram(assert);
+	}
+
+	static function setScriptBreakpoint(t:{dispatcher:Dispatcher, api:FakeDebuggerApi, sent:Array<Dynamic>}):Void {
+		initialize(t);
+		t.dispatcher.handleRequest(Json.stringify({
+			seq: 2, type: "request", command: "setBreakpoints",
+			arguments: {source: {path: "C:/proj/script/Level.hx"}, breakpoints: [{line: 5}]}
+		}));
+	}
+
+	static function aLoadedScriptVerifiesItsBreakpointsBeforeItRuns(assert:Assert):Void {
+		var t = make();
+		setScriptBreakpoint(t);
+		var pending = t.sent[0].body.breakpoints[0];
+		assert.isTrue(pending.verified == false, "unverified before the script is loaded");
+		t.sent.resize(0);
+		t.api.cannedFiles = ["script/Level.hx"];
+		t.api.cannedFilesFullPath = ["script/Level.hx"];
+		var sentAtRelease = -1;
+		t.dispatcher.handleDebugEvent(ScriptLoaded(() -> sentAtRelease = t.sent.length));
+		assert.equals(1, sentAtRelease, "the script starts after its breakpoints are set");
+		assert.equals("breakpoint", t.sent[0].event, "a breakpoint event is sent");
+		assert.equals("changed", t.sent[0].body.reason, "as a change");
+		assert.equals(pending.id, t.sent[0].body.breakpoint.id, "of the pending breakpoint");
+		assert.isTrue(t.sent[0].body.breakpoint.verified, "which is verified now");
+	}
+
+	static function aScriptLoadFaultStillReleasesTheProgram(assert:Assert):Void {
+		var t = make();
+		setScriptBreakpoint(t);
+		t.api.cannedFiles = null;
+		t.api.cannedFilesFullPath = null;
+		var released = false;
+		try {
+			t.dispatcher.handleDebugEvent(ScriptLoaded(() -> released = true));
+		} catch (e:Dynamic) {}
+		assert.isTrue(released, "the program is never left waiting");
 	}
 
 	// hxcpp checks the class name against its class table and returns -1 for

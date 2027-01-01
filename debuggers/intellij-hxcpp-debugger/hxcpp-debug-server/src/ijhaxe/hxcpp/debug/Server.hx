@@ -29,6 +29,10 @@ class Server {
 	static inline var CONNECT_RETRY_DELAY_S = 0.25;
 	static inline var POLL_TIMEOUT_S = 0.05;
 	static inline var READ_CHUNK_BYTES = 4096;
+	static inline var SCRIPT_LOADED_POLL_S = 0.001;
+
+	static var serving:Bool;
+	static var serverThread:Thread;
 
 	// A diagnostic log, written to the file named by HXCPP_DEBUG_LOG and off
 	// when the variable is unset. The protocol is opaque and multi-threaded,
@@ -115,7 +119,10 @@ class Server {
 		// thread, the one thread that never breaks. Main is then signalled that
 		// the handler is in place, so it may enable its own debugging.
 		api.setEventHandler(event -> events.add(event));
+		api.setScriptLoadedHandler(() -> awaitRebind(events));
 		api.excludeCurrentThread();
+		serverThread = Thread.current();
+		serving = true;
 		ready.add(true);
 
 		var framing = new DapFraming();
@@ -175,11 +182,26 @@ class Server {
 			// silent exit here looks like a frozen session.
 			log("serve loop ended: " + Std.string(e));
 		}
+		serving = false;
 		releaseMain(); // never leave the main thread frozen
 		try {
 			socket.close();
 		} catch (e:Dynamic) {}
 	}
 
+	static function awaitRebind(events:Deque<DebugEvent>):Void {
+		if (!serving) {
+			return;
+		}
+		if (Thread.current() == serverThread) {
+			events.add(ScriptLoaded(() -> {}));
+			return;
+		}
+		var rebound = new Deque<Bool>();
+		events.add(ScriptLoaded(() -> rebound.add(true)));
+		while (serving && rebound.pop(false) == null) {
+			Sys.sleep(SCRIPT_LOADED_POLL_S);
+		}
+	}
 }
 #end

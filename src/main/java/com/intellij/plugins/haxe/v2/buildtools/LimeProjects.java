@@ -162,9 +162,18 @@ public final class LimeProjects {
                                            @NotNull VirtualFile file,
                                            @NotNull HaxeBuildFileType type,
                                            @NotNull String actionName) {
+    return actionCommand(project, environmentSdk, file, type, actionName, selectedTargetFlags(project, type, file));
+  }
+
+  @NotNull
+  public static List<String> actionCommand(@NotNull Project project,
+                                           @Nullable String environmentSdk,
+                                           @NotNull VirtualFile file,
+                                           @NotNull HaxeBuildFileType type,
+                                           @NotNull String actionName,
+                                           @NotNull List<String> targetFlags) {
     String haxelib = HaxeToolPathResolver.resolveHaxelibExecutable(project, environmentSdk);
     List<String> command = new ArrayList<>(List.of(haxelib, "run", toolFor(type), actionName, file.getName()));
-    List<String> targetFlags = selectedTargetFlags(project, type, file);
     command.addAll(targetFlags);
     command.addAll(airSdkDefine(project, targetFlags));
     return command;
@@ -406,10 +415,44 @@ public final class LimeProjects {
    */
   @NotNull
   private static Path exportTargetDirectory(@NotNull Path projectDirectory, @NotNull String content, @NotNull String targetFlag) {
-    return projectDirectory
-      .resolve(appPath(content))
+    return targetDirectoryUnder(projectDirectory.resolve(appPath(content)), targetFlag);
+  }
+
+  @NotNull
+  public static Path targetDirectoryUnder(@NotNull Path exportRoot, @NotNull String targetFlag) {
+    return exportRoot
       .resolve(targetDirectory(platformTarget(targetFlag)))
       .normalize();
+  }
+
+  @NotNull
+  public static Path launcherIn(@NotNull Path targetDirectory, @NotNull String content, @NotNull String targetFlag) {
+    return targetDirectory
+      .resolve("bin")
+      .resolve(packagedLauncher(platformTarget(targetFlag), appFile(content)))
+      .normalize();
+  }
+
+  @NotNull
+  public static Path generatedArgumentsIn(@NotNull Path targetDirectory, @NotNull List<String> toolArguments) {
+    String buildType = toolArguments.contains("-debug") ? "debug" : toolArguments.contains("-final") ? "final" : "release";
+    return targetDirectory
+      .resolve(GENERATED_SOURCES_DIRECTORY)
+      .resolve(buildType + ".hxml");
+  }
+
+  @NotNull
+  public static String appPathArgument(@NotNull String appPath) {
+    return APP_PATH_FLAG + appPath;
+  }
+
+  @Nullable
+  public static String appPathAmong(@NotNull List<String> toolArguments) {
+    return toolArguments.stream()
+      .filter(argument -> argument.startsWith(APP_PATH_FLAG))
+      .map(argument -> argument.substring(APP_PATH_FLAG.length()))
+      .reduce((first, last) -> last)
+      .orElse(null);
   }
 
   /** The lime platform that builds the target: the host desktop platform behind the tool's "cpp" alias, the flag itself otherwise. */
