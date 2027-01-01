@@ -141,6 +141,12 @@ public class VarOrConstDeclarationTest extends DeclarationTestBase {
   }
 
   @Test
+  @DisplayName("array comprehension with maps")
+  public void testArrayComprehensionWithMaps() throws Throwable {
+    doTest(true, true);
+  }
+
+  @Test
   @DisplayName("comma assignment requiring semicolon")
   public void testCommaAssignmentRequiringSemicolon() throws Throwable {
     doTest(true);

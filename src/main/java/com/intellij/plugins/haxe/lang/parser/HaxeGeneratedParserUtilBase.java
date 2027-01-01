@@ -243,6 +243,7 @@ public class HaxeGeneratedParserUtilBase extends GeneratedParserUtilBase {
   private static final com.intellij.openapi.util.Key<Stack<Boolean>> COLLECTION_INITIALIZER_STATE = new Key<>("COLLECTION_INITIALIZER_STATE");
   private static final com.intellij.openapi.util.Key<Stack<Boolean>> MAP_INIT_STATE = new Key<>("MAP_INIT_STATE");
   private static final com.intellij.openapi.util.Key<Integer> MAP_INIT_EXPRESSION_COUNTER = new Key<>("HAS_INIT_EXPRESSION_COUNTER");
+  private static final com.intellij.openapi.util.Key<Stack<Integer>> OUTER_MAP_INIT_EXPRESSION_COUNTERS = new Key<>("OUTER_MAP_INIT_EXPRESSION_COUNTERS");
   private static final com.intellij.openapi.util.Key<Boolean> MAP_INIT_EXPRESSION_STATE = new Key<>("MAP_INIT_EXPRESSION_STATE");
 
   private static @NotNull Stack<Boolean> getFlagStack(PsiBuilder builder_, Key<Stack<Boolean>> flag) {
@@ -381,12 +382,28 @@ public class HaxeGeneratedParserUtilBase extends GeneratedParserUtilBase {
    return true;
   }
   /*
-   *  resets the counter
+   *  starts a new count for this literal, RESTORE_MAP_INIT_EXPRESSION_COUNTER brings back the count of the literal around it
    */
-  public static boolean resetMapInitExpressionCounter(PsiBuilder builder, int level) {
+  public static boolean startMapInitExpressionCounter(PsiBuilder builder, int level) {
+    Stack<Integer> outerCounters = builder.getUserData(OUTER_MAP_INIT_EXPRESSION_COUNTERS);
+    if (outerCounters == null) {
+      outerCounters = new Stack<>();
+      builder.putUserData(OUTER_MAP_INIT_EXPRESSION_COUNTERS, outerCounters);
+    }
+    Integer outer = builder.getUserData(MAP_INIT_EXPRESSION_COUNTER);
+    outerCounters.push(outer == null ? 0 : outer);
     builder.putUserData(MAP_INIT_EXPRESSION_COUNTER, 0);
    return true;
   }
+
+  public static final Hook<Boolean> RESTORE_MAP_INIT_EXPRESSION_COUNTER =
+    (builder, marker, param) -> {
+      Stack<Integer> outerCounters = builder.getUserData(OUTER_MAP_INIT_EXPRESSION_COUNTERS);
+      if (outerCounters != null && !outerCounters.isEmpty()) {
+        builder.putUserData(MAP_INIT_EXPRESSION_COUNTER, outerCounters.pop());
+      }
+      return marker;
+    };
 
   public static final Hook<Boolean> POP_COLLECTION_INITIALIZERS_RULE =
     (builder, marker, param) -> {
