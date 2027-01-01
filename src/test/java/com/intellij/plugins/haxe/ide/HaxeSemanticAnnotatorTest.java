@@ -95,6 +95,13 @@ public class HaxeSemanticAnnotatorTest extends HaxeSemanticAnnotatorTestBase {
   }
 
   @Test
+  @DisplayName("types of null coalescing")
+  public void testNullCoalescingTypes() throws Exception {
+    myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
+    doTestNoFixWithWarnings();
+  }
+
+  @Test
   @DisplayName("init magic method should be static")
   public void testInitMagicMethodShouldBeStatic() throws Exception {
     doTestNoFixWithWarnings();
