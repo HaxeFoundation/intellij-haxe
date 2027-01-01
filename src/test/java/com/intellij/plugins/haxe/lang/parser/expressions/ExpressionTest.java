@@ -224,6 +224,12 @@ public class ExpressionTest extends HaxeParsingTestBase {
   }
 
   @Test
+  @DisplayName("nested prefix operators")
+  public void testNestedPrefixOperators() throws Throwable {
+    doTest(true, true);
+  }
+
+  @Test
   @DisplayName("number member access")
   public void testNumberMemberAccess() throws Throwable {
     doTest(true, true);

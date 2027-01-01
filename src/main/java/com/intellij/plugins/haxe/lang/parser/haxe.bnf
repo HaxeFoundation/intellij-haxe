@@ -1139,7 +1139,7 @@ moduloExpression ::= expression moduloOperator expression                     { 
 // https://github.com/HaxeFoundation/haxe/issues/6224
 inExpression ::= expression inOperator expression                     { extends=binaryExpression }
 
-prefixExpression ::= (prefixOperator (valueExpression postfixExpression?))
+prefixExpression ::= (prefixOperator (prefixExpression | (valueExpression postfixExpression?)))
                    | (assignableOperator valueExpression)           { extends=unaryExpression }
 
 //"postfix" and "notSuffix" should be used only after value expressions
