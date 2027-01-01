@@ -28,6 +28,7 @@ import com.intellij.plugins.haxe.ide.lookup.indexed.data.HaxeClassLookupData;
 import com.intellij.plugins.haxe.lang.psi.*;
 import com.intellij.plugins.haxe.lang.psi.indexes.unified.HaxeClassNameUnifiedIndex;
 import com.intellij.plugins.haxe.model.*;
+import com.intellij.plugins.haxe.util.HaxeAddImportHelper;
 import com.intellij.plugins.haxe.util.HaxeElementGenerator;
 import com.intellij.plugins.haxe.util.HaxeResolveUtil;
 import com.intellij.psi.PsiElement;
@@ -140,7 +141,7 @@ public class HaxeClassNameCompletionContributor extends CompletionContributor {
 
   private static void addVariantsFromImports(final CompletionResultSet resultSet,
                                              final PsiFile targetFile) {
-      targetFile.acceptChildren(new HaxeRecursiveVisitor() {
+      HaxeVisitor variants = new HaxeVisitor() {
           @Override
           public void visitImportStatement(@NotNull HaxeImportStatement importStatement) {
               final List<HaxeModel> exposedMembers = new ArrayList<>();
@@ -169,7 +170,8 @@ public class HaxeClassNameCompletionContributor extends CompletionContributor {
                   }
               }
           }
-      });
+      };
+      HaxeAddImportHelper.liveImports(targetFile).forEach(statement -> statement.accept(variants));
   }
 
 

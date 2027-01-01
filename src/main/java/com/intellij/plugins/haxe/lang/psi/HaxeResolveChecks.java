@@ -25,6 +25,7 @@ import com.intellij.plugins.haxe.model.type.*;
 import com.intellij.plugins.haxe.model.type.HaxeArgument;
 import com.intellij.plugins.haxe.util.HaxeAbstractForwardUtil;
 import com.intellij.plugins.haxe.util.HaxeDebugUtil;
+import com.intellij.plugins.haxe.util.HaxeMacroContextImports;
 import com.intellij.plugins.haxe.util.HaxeResolveUtil;
 import com.intellij.plugins.haxe.util.UsefulPsiTreeUtil;
 import com.intellij.psi.*;
@@ -74,6 +75,9 @@ public final class HaxeResolveChecks {
     PsiElement parent = reference.getParent();
     if (fileModel != null) {
       List<PsiElement> matchesInImport = HaxeResolveUtil.searchInImports(fileModel, reference.getText());
+      if (matchesInImport.isEmpty() && HaxeMacroContextImports.isInMacroFunction(reference)) {
+        matchesInImport = HaxeResolveUtil.searchInMacroImports(fileModel, reference.getText());
+      }
       // Remove enumValues if we are resolving typeTag as typeTags should not be EnumValues
       // We also have to remove resolved fields as abstract enums is a thing
       if (isType) {

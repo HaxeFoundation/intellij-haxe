@@ -7,11 +7,9 @@ import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.project.Project;
 import com.intellij.plugins.haxe.HaxeBundle;
 import com.intellij.plugins.haxe.lang.psi.HaxeFile;
-import com.intellij.plugins.haxe.lang.psi.HaxeImportStatement;
 import com.intellij.plugins.haxe.util.HaxeAddImportHelper;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
-import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.util.IncorrectOperationException;
 import org.jetbrains.annotations.NotNull;
 
@@ -71,7 +69,7 @@ final class HaxeCompilerImportQuickFix implements IntentionAction, LocalQuickFix
   private boolean alreadyImported(@NotNull PsiFile file) {
     // the whole statement `import <qualified name>;` with any whitespace around the path
     Pattern statement = Pattern.compile("import\\s+" + Pattern.quote(qualifiedName) + "\\s*;");
-    return PsiTreeUtil.findChildrenOfType(file, HaxeImportStatement.class).stream()
+    return HaxeAddImportHelper.liveImports(file).stream()
       .anyMatch(existing -> statement.matcher(existing.getText()).matches());
   }
 }

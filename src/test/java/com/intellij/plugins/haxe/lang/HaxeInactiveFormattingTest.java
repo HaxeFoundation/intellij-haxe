@@ -60,6 +60,28 @@ public class HaxeInactiveFormattingTest extends HaxeLightFixtureTestCase {
   }
 
   @Test
+  @DisplayName("imports of an inactive branch format like live ones")
+  public void testImportsOfAnInactiveBranchFormatLikeLiveOnes() {
+    String source = """
+      package;
+      %s
+      import   a.A;
+        import b.B  ;
+      using   c.C;
+      class First {
+      var x:Int;
+      }
+      #end
+      """;
+
+    String live = reformat(settings -> {}, source.formatted("#if !js"));
+    String inactive = reformat(settings -> {}, source.formatted("#if js"));
+
+    assertTrue(live.contains("\nimport a.A;\nimport b.B;\n\nusing c.C;\n"), live);
+    assertEquals(live.replace("#if !js", "#if js"), inactive);
+  }
+
+  @Test
   @DisplayName("token soup lines align as a group to the directive")
   public void testTokenSoupLinesAlignAsAGroupToTheDirective() {
     // "1 +" followed by ";" parses nowhere, so the branch is preserved
