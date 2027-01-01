@@ -545,7 +545,7 @@ public class HaxeGenericResolver {
 
   /** The key evaluation caches use for this resolver's entries. */
   public String toCacheString() {
-    if (isEmpty()) return "EMPTY";
+    if (isEmpty() && assignHint == null) return "EMPTY";
     StringBuilder builder = new StringBuilder(128);
 
     builder.append("resolvers:[");
@@ -555,6 +555,11 @@ public class HaxeGenericResolver {
     builder.append("constraints:[");
     appendEntryKeys(builder, constraints);
     builder.append(']');
+
+    if (assignHint != null) {
+      builder.append(", expected:");
+      assignHint.getType().appendCacheKey(builder, Collections.newSetFromMap(new IdentityHashMap<>()));
+    }
 
     return builder.toString();
   }
