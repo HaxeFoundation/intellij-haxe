@@ -2030,7 +2030,7 @@ public final class HaxeResolveChecks {
               return result;
             }
           }
-        if (canBeQname(reference) && textCanBeRefOfClassOrModule(referenceText) ) {
+        if (canBeQname(reference) && textCanBeRefOfClassOrModule(referenceText) && !startsWithBrokenImport(reference)) {
           PsiElement item = resolveQualifiedReference(reference);
           if (item != null) {
             LogResolution(reference, "via simple chain against package or module.");
@@ -2650,6 +2650,12 @@ public final class HaxeResolveChecks {
       }
     }
     return haxeClass;
+  }
+
+  private static boolean startsWithBrokenImport(HaxeReference reference) {
+    PsiElement first = reference;
+    while (first.getFirstChild() instanceof HaxeReferenceExpression left) first = left;
+    return HaxeResolveUtil.isNameOfBrokenImport(first);
   }
 
   private static PsiElement resolveQualifiedReference(HaxeReference reference) {

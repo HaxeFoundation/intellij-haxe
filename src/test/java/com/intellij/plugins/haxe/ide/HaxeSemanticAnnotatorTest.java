@@ -200,6 +200,13 @@ public class HaxeSemanticAnnotatorTest extends HaxeSemanticAnnotatorTestBase {
   public void testReturnStatementAnnotation() throws Throwable {
     doTestNoFixWithWeakWarnings();
   }
+
+  @Test
+  @DisplayName("unresolved import")
+  public void testUnresolvedImport() throws Throwable {
+    myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
+    doTestNoFixWithWarnings("SampleAssert.hx");
+  }
   @Test
   @DisplayName("safe cast expressions")
   public void testSafeCastExpressions() throws Throwable {

@@ -262,6 +262,7 @@ public final class HaxeResolver implements ResolveCache.AbstractResolver<HaxeRef
     HaxeFileModel fileModel = HaxeFileModel.fromElement(reference);
     // search same file first (avoids incorrect resolve of common named Classes and member with same name in local file)
     if (result == null)result =  searchInSameFile(reference, fileModel, isType);
+    if (result == null && isNameOfBrokenImport(reference)) return EMPTY_LIST;
     if (result == null) result = checkIsModuleName(reference, referenceText);
     if (result == null) result = checkIsClassName(reference, referenceText);
     if (result == null) result = checkCaptureVar(reference);

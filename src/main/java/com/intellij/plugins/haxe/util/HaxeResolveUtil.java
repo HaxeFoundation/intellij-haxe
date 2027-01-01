@@ -1103,9 +1103,27 @@ public class HaxeResolveUtil {
     //
     String name = getQNameFromImportStatement(element);
     PsiElement type = tryGetReferenceExpressionFromType(element);
+    if (isNameOfBrokenImport(type)) return null;
     HaxeClass result = name == null ? tryResolveClassByQNameWhenGetQNameFail(type) : findClassByQName(name, element.getContext());
     result = result != null ? result : findClassByQNameInSuperPackages(type);
     return result;
+  }
+
+  public static boolean isNameOfBrokenImport(@Nullable PsiElement type) {
+    if (type == null || !(type.getContainingFile() instanceof HaxeFile file)) return false;
+    String name = type.getText();
+    if (name.indexOf('.') != -1) return false;
+    boolean imported = false;
+    for (HaxeImportStatement statement : file.getImportStatements()) {
+      HaxeImportModel model = statement.getModel();
+      HaxeReferenceExpression reference = statement.getReferenceExpression();
+      if (reference == null) continue;
+      String importedName = model.hasAlias() ? model.getAliasName() : reference.getReferenceName();
+      if (!name.equals(importedName) || model.hasWildcard()) continue;
+      if (!model.getExposedMembers().isEmpty() || findClassByQName(reference.getText(), type) != null) return false;
+      imported = true;
+    }
+    return imported && file.getModel().getClassModel(name) == null;
   }
 
   private static PsiElement tryGetReferenceExpressionFromType(@NotNull PsiElement element) {

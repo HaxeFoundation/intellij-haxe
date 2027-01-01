@@ -949,6 +949,7 @@ abstract public class HaxeReferenceImpl extends HaxeStubBasedPsiElementBase<Haxe
 
     if (log.isTraceEnabled()) log.trace(traceMsg("Trying class resolve by fully qualified name."));
 
+    if (HaxeResolveUtil.isNameOfBrokenImport(this)) return HaxeResolveResult.EMPTY;
     return HaxeResolveResult.create(HaxeResolveUtil.findClassByQName(getText(), this));
   }
 
@@ -1225,10 +1226,11 @@ abstract public class HaxeReferenceImpl extends HaxeStubBasedPsiElementBase<Haxe
         model -> {
           return model.getExposedMembers().stream().anyMatch(item -> elementFileModel.getQualifiedInfo().equals(item.getQualifiedInfo()));
         });
-      final boolean requiredToAddImport = !inSamePackage && (imports.isEmpty() || !exposedByImports);
+      final boolean visibleEverywhere = destinationPackage.isEmpty();
+      final boolean requiredToAddImport = !inSamePackage && !visibleEverywhere && (imports.isEmpty() || !exposedByImports);
 
       if (isInImportStatement) {
-        if (inSamePackage || destinationPackage.isEmpty() || exposedByImports) {
+        if (inSamePackage || visibleEverywhere || exposedByImports) {
           deleteImportStatement();
         }
         else {
