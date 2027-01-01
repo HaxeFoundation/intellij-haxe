@@ -173,19 +173,9 @@ public class HaxeProjectModel {
   }
 
   @Nullable
-  public static List<HaxeModel> resolveWrittenAt(@NotNull PsiElement element, @Nullable FullyQualifiedInfo info) {
-    HaxeProjectModel model = fromElement(element);
-    GlobalSearchScope scope = element.getResolveScope();
-    if (info != null && info.packageName != null) {
-      String remappedPackage = HaxePackageRemaps.remap(info.packageName, element);
-      if (!remappedPackage.equals(info.packageName)) {
-        FullyQualifiedInfo remappedInfo =
-          new FullyQualifiedInfo(remappedPackage, info.moduleName, info.className, info.memberName, info.parameterName);
-        List<HaxeModel> remapped = model.resolve(remappedInfo, scope);
-        if (remapped != null && !remapped.isEmpty()) return remapped;
-      }
-    }
-    return model.resolve(info, scope);
+  public HaxeFileModel findModule(@NotNull String packageName, @NotNull String moduleName) {
+    List<HaxeSourceRootModel> roots = getRoots();
+    return roots.isEmpty() ? null : new HaxePackageModel(roots.getFirst(), packageName, null).getFileModel(moduleName);
   }
 
   @Nullable
