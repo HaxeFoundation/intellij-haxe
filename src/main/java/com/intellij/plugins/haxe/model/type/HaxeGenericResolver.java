@@ -328,6 +328,10 @@ public class HaxeGenericResolver {
           }
       }
 
+    if (reference.isNullType() && resolvedSpecifics.size() == 1) {
+      SpecificHaxeClassReference nullable = resolvedSpecifics.getFirst().getClassType();
+      if (nullable != null && nullable.isNullType()) return nullable;
+    }
     return SpecificHaxeClassReference.withGenerics(reference.getHaxeClassReference(), resolvedSpecifics.toArray(new ResultHolder[0]));
   }
 
