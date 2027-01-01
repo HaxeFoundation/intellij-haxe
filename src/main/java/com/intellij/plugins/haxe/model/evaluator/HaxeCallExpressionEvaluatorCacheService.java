@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import static com.intellij.plugins.haxe.model.evaluator.callexpression.HaxeCallExpressionUtil.createContextForMethodCall;
 
@@ -89,14 +90,10 @@ public class HaxeCallExpressionEvaluatorCacheService  {
     return settledInfoStamp.longValue();
   }
 
-  /** Records the attempt: at most one refresh per entry per stamp value. */
-  private boolean refreshArmed(Object key) {
+  private boolean refreshArmed(Object key, long stamp) {
     if (anyComputeInFlight()) return false;
-    long stamp = settledInfoStamp.longValue();
     Long lastAttempt = refreshAttempts.get(key);
-    if (lastAttempt != null && lastAttempt == stamp) return false;
-    refreshAttempts.put(key, stamp);
-    return true;
+    return lastAttempt == null || lastAttempt != stamp;
   }
 
   public static @Nullable HaxeCallExpressionEvaluation cachedHaxeCallExpressionEvaluation(HaxeMethod method, HaxeCallExpression callExpression) {
@@ -118,13 +115,14 @@ public class HaxeCallExpressionEvaluatorCacheService  {
     HaxeCallExpressionEvaluation cached = cacheMap.get(key);
     if (cached != null) {
       if (cached.isComputedWithGuardFired()) {
-        HaxeCallExpressionEvaluation refreshed = refreshedCallEvaluation(key, method, callExpression);
+        HaxeCallExpressionEvaluation refreshed = refreshedCallEvaluation(key, method, callExpression, cached);
         if (refreshed != null) return refreshed;
         HaxeEvaluationTaint.taint();
       }
       return cached;
     }
 
+    long stamp = settledInfoStamp.longValue();
     ComputedCall computed = computeCallEvaluationInFlight(key, method, callExpression);
     if (computed == null) return null;
     // Deliberately NOT gated on the platform's mayCacheNow(): this cache
@@ -141,7 +139,7 @@ public class HaxeCallExpressionEvaluatorCacheService  {
     // settle they are the ONLY entries, and refusing them means every
     // reference rebuilds the same call context on every pass.
     if (computed.storable()) {
-      storeCallEvaluation(key, computed.evaluation());
+      storeCallEvaluation(key, computed.evaluation(), stamp);
     }
     return computed.evaluation();
   }
@@ -191,25 +189,33 @@ public class HaxeCallExpressionEvaluatorCacheService  {
     }
   }
 
-  private void storeCallEvaluation(CallExpressionEvaluationKey key, HaxeCallExpressionEvaluation evaluation) {
+  private void storeCallEvaluation(CallExpressionEvaluationKey key, HaxeCallExpressionEvaluation evaluation, long stamp) {
     cacheMap.put(key, evaluation);
-    if (evaluation.isComputedWithGuardFired()) {
-      refreshAttempts.put(key, settledInfoStamp.longValue());
-    } else {
+    recordStored(key, evaluation.isComputedWithGuardFired(), stamp);
+  }
+
+  private void recordStored(Object key, boolean dirty, long stamp) {
+    if (!dirty) {
       refreshAttempts.remove(key);
+    } else if (!anyComputeInFlight()) {
+      refreshAttempts.put(key, stamp);
     }
   }
 
-  /** Clean beats dirty; a still-dirty recompute keeps the cached entry. */
   private @Nullable HaxeCallExpressionEvaluation refreshedCallEvaluation(CallExpressionEvaluationKey key,
                                                                          HaxeMethod method,
-                                                                         HaxeCallExpression callExpression) {
-    if (!refreshArmed(key)) return null;
+                                                                         HaxeCallExpression callExpression,
+                                                                         HaxeCallExpressionEvaluation cached) {
+    long stamp = settledInfoStamp.longValue();
+    if (!refreshArmed(key, stamp)) return null;
     ComputedCall fresh = computeCallEvaluationInFlight(key, method, callExpression);
     boolean clean = fresh != null && fresh.storable() && !fresh.evaluation().isComputedWithGuardFired();
-    if (!clean) return null;
-    storeCallEvaluation(key, fresh.evaluation());
-    return fresh.evaluation();
+    if (!clean && (fresh == null || !fresh.storable() || !knowsMoreThan(fresh.evaluation(), cached))) {
+      refreshAttempts.put(key, stamp);
+      return null;
+    }
+    storeCallEvaluation(key, fresh.evaluation(), stamp);
+    return clean ? fresh.evaluation() : tainted(fresh.evaluation());
   }
 
   private static void releaseInFlight(Map<Object, Integer> inProgress, Object key) {
@@ -240,16 +246,17 @@ public class HaxeCallExpressionEvaluatorCacheService  {
     HoleEvaluation cached = holeCacheMap.get(key);
     if (cached != null) {
       if (cached.dirty()) {
-        HoleEvaluation refreshed = refreshedHoleEvaluation(key, method, callExpression, holeArgumentIndex);
+        HoleEvaluation refreshed = refreshedHoleEvaluation(key, method, callExpression, holeArgumentIndex, cached);
         if (refreshed != null) return refreshed;
         HaxeEvaluationTaint.taint();
       }
       return cached;
     }
 
+    long stamp = settledInfoStamp.longValue();
     HoleEvaluation result = computeHoleEvaluationInFlight(key, method, callExpression, holeArgumentIndex);
     if (result != null && holeStorable(result)) {
-      storeHoleEvaluation(key, result);
+      storeHoleEvaluation(key, result, stamp);
     }
     return result;
   }
@@ -267,28 +274,42 @@ public class HaxeCallExpressionEvaluatorCacheService  {
         && result.canCache();
   }
 
-  private void storeHoleEvaluation(CallExpressionHoleKey key, HoleEvaluation result) {
+  private void storeHoleEvaluation(CallExpressionHoleKey key, HoleEvaluation result, long stamp) {
     holeCacheMap.put(key, result);
-    if (result.dirty()) {
-      refreshAttempts.put(key, settledInfoStamp.longValue());
-    } else {
-      refreshAttempts.remove(key);
-    }
+    recordStored(key, result.dirty(), stamp);
   }
 
-  /** Clean beats dirty; a still-dirty recompute keeps the cached entry. */
   private @Nullable HoleEvaluation refreshedHoleEvaluation(CallExpressionHoleKey key,
                                                            HaxeMethod method,
                                                            HaxeCallExpression callExpression,
-                                                           int holeArgumentIndex) {
-    if (!refreshArmed(key)) return null;
+                                                           int holeArgumentIndex,
+                                                           HoleEvaluation cached) {
+    long stamp = settledInfoStamp.longValue();
+    if (!refreshArmed(key, stamp)) return null;
 
     HoleEvaluation fresh = computeHoleEvaluationInFlight(key, method, callExpression, holeArgumentIndex);
-    boolean clean = fresh != null && !fresh.dirty() && holeStorable(fresh);
-    if (!clean) return null;
+    if (fresh == null || !holeStorable(fresh) || (fresh.dirty() && !knowsMoreThan(fresh.evaluation(), cached.evaluation()))) {
+      refreshAttempts.put(key, stamp);
+      return null;
+    }
 
-    storeHoleEvaluation(key, fresh);
-    return fresh;
+    storeHoleEvaluation(key, fresh, stamp);
+    return fresh.dirty() ? tainted(fresh) : fresh;
+  }
+
+  private static <T> T tainted(T evaluation) {
+    HaxeEvaluationTaint.taint();
+    return evaluation;
+  }
+
+  private static boolean knowsMoreThan(HaxeCallExpressionEvaluation fresh, HaxeCallExpressionEvaluation cached) {
+    return openTypes(fresh) < openTypes(cached);
+  }
+
+  private static long openTypes(HaxeCallExpressionEvaluation evaluation) {
+    return Stream.concat(Stream.of(evaluation.getReturnType()), evaluation.getParameterTypes().stream())
+      .filter(ResultHolder::containsUnknownOrUnresolvedTypeParameters)
+      .count();
   }
 
   private static @Nullable HoleEvaluation computeHoleEvaluation(HaxeMethod method, HaxeCallExpression callExpression, int holeArgumentIndex) {

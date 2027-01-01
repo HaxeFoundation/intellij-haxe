@@ -2340,7 +2340,7 @@ public final class HaxeResolveChecks {
     ResultHolder result = HaxeEvaluationTaint.computeOrTaint(extensionsMethodGuard, lefthandExpression, true, () -> {
       return HaxeExpressionEvaluator.evaluate(lefthandExpression, context, null).result;
     });
-    if(result== null || result.isUnknown()) {
+    if ((result == null || result.isUnknown()) && HaxeEvaluationTaint.insideGuardedComputation()) {
       // unknown receiver type makes this whole resolve attempt unreliable;
       // the taint keeps its outcome out of every cache
       HaxeEvaluationTaint.taint();
