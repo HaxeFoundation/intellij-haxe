@@ -144,6 +144,13 @@ public class HaxeSemanticAnnotatorTest extends HaxeSemanticAnnotatorTestBase {
   }
 
   @Test
+  @DisplayName("lambda in a static extension call")
+  public void testLambdaInStaticExtension() throws Exception {
+    myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
+    doTestNoFixWithWarnings();
+  }
+
+  @Test
   @DisplayName("int iterator extension methods")
   public void testIntIteratorExtensionMethods() throws Exception {
     myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);

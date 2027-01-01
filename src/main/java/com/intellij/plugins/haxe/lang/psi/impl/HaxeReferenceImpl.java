@@ -960,6 +960,7 @@ abstract public class HaxeReferenceImpl extends HaxeStubBasedPsiElementBase<Haxe
           List<HaxeExpression> expressionList = null;
           HaxeMethodModel methodModel = null;
           HaxeCallExpressionEvaluation validation = null;
+          boolean staticExtension = false;
 
         if (parent instanceof HaxeNewExpression newExpression && newExpression.getType() != null) {
           ResultHolder type = HaxeTypeResolver.getTypeFromType(newExpression.getType());
@@ -979,7 +980,12 @@ abstract public class HaxeReferenceImpl extends HaxeStubBasedPsiElementBase<Haxe
               if (expressionListPsi != null) {
                 expressionList = expressionListPsi.getExpressionList();
                 methodModel = haxeMethod.getModel();
-                validation = HaxeCallExpressionEvaluatorCacheService.cachedHaxeCallExpressionEvaluation(haxeMethod, callExpression);
+                HaxeCallExpressionEvaluatorCacheService.HoleEvaluation evaluated =
+                  HaxeCallExpressionEvaluatorCacheService.cachedHoleEvaluation(haxeMethod, callExpression, expressionList.indexOf(literal));
+                if (evaluated != null) {
+                  validation = evaluated.evaluation();
+                  staticExtension = evaluated.staticExtension();
+                }
               }
             }
           }
@@ -990,7 +996,7 @@ abstract public class HaxeReferenceImpl extends HaxeStubBasedPsiElementBase<Haxe
           ResultHolder callie = validation.getCallie();
           if(callie != null && callie.isUnknown()) return null;
 
-          int callExpressionIndex = expressionList.indexOf(literal);
+          int callExpressionIndex = expressionList.indexOf(literal) + (staticExtension ? 1 : 0);
           int parameterIndex = validation.getParameterForArgument(callExpressionIndex);
           ResultHolder type = validation.getParameterType(parameterIndex);
           if(type != null) {
