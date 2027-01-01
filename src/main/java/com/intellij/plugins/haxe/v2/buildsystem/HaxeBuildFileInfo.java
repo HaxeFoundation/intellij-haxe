@@ -7,6 +7,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 
 /// What a Haxe build/project file declares: the compilation target (HXML only —
@@ -19,18 +20,28 @@ public record HaxeBuildFileInfo(@Nullable HaxeTarget target,
                                 @Nullable String targetOutput,
                                 @NotNull List<HaxeDefine> defines,
                                 @NotNull List<HaxeLibDependency> libraries,
-                                @NotNull List<String> classpaths) {
+                                @NotNull List<String> classpaths,
+                                @NotNull Map<String, String> packageRemaps,
+                                @NotNull List<String> macros) {
 
   public static final HaxeBuildFileInfo EMPTY = new HaxeBuildFileInfo(null, null, List.of(), List.of(), List.of());
 
+  public HaxeBuildFileInfo(@Nullable HaxeTarget target,
+                           @Nullable String targetOutput,
+                           @NotNull List<HaxeDefine> defines,
+                           @NotNull List<HaxeLibDependency> libraries,
+                           @NotNull List<String> classpaths) {
+    this(target, targetOutput, defines, libraries, classpaths, Map.of(), List.of());
+  }
+
   @NotNull
   public HaxeBuildFileInfo withTarget(@Nullable HaxeTarget target, @Nullable String targetOutput) {
-    return new HaxeBuildFileInfo(target, targetOutput, defines, libraries, classpaths);
+    return new HaxeBuildFileInfo(target, targetOutput, defines, libraries, classpaths, packageRemaps, macros);
   }
 
   @NotNull
   public HaxeBuildFileInfo withLibraries(@NotNull List<HaxeLibDependency> libraries) {
-    return new HaxeBuildFileInfo(target, targetOutput, defines, libraries, classpaths);
+    return new HaxeBuildFileInfo(target, targetOutput, defines, libraries, classpaths, packageRemaps, macros);
   }
 
   /**

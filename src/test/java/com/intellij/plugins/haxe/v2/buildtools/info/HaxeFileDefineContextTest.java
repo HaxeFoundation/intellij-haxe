@@ -16,6 +16,7 @@ import com.intellij.plugins.haxe.v2.buildtools.libraries.HaxeLibraryDefinesStore
 import com.intellij.plugins.haxe.v2.buildtools.settings.HaxeActiveBuildFileStore;
 import com.intellij.plugins.haxe.v2.buildtools.settings.HaxeIdeOverridesStore;
 import com.intellij.plugins.haxe.v2.buildtools.settings.HaxeResolveContextStore;
+import com.intellij.plugins.haxe.v2.buildtools.settings.HaxeTargetSelectionStore;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
@@ -77,6 +78,13 @@ public class HaxeFileDefineContextTest extends HaxeCodeInsightFixtureTestCase {
     #else
     class LibMain { static var somelib = false; }
     #end
+    """;
+  private static final String OPENFL_PROJECT_SOURCE = """
+    <project>
+      <app main="Main" path="bin" file="Game"/>
+      <source path="src"/>
+      <haxelib name="openfl"/>
+    </project>
     """;
 
   /** The names of the files each invalidation re-lexed, in order. */
@@ -254,6 +262,21 @@ public class HaxeFileDefineContextTest extends HaxeCodeInsightFixtureTestCase {
     assertNotEquals("go", cppDefines.get("target.name"));
     assertNotNull(extraParamsDefines.get("custom_target"));
     assertEquals("go", extraParamsDefines.get("target.name"));
+  }
+
+  @Test
+  @DisplayName("an OpenFL build has its target's defines before the tool evaluated it")
+  public void testAnOpenflBuildHasItsTargetDefinesBeforeTheToolEvaluatedIt() {
+    VirtualFile projectXml = myFixture.addFileToProject("project.xml", OPENFL_PROJECT_SOURCE).getVirtualFile();
+    HaxeTargetSelectionStore.getInstance(getProject()).setSelectedTargetId(projectXml, "Windows");
+
+    Map<String, String> defines = HaxeDefineContextService.getInstance(getProject()).definesFor(projectXml);
+
+    assertNotNull(defines);
+    for (String name : List.of("cpp", "sys", "lime", "windows", "desktop", "native")) {
+      assertTrue(defines.containsKey(name), name);
+    }
+    assertFalse(defines.containsKey("flash"));
   }
 
   private void awaitInvalidationOf(String fileName, String message) {

@@ -74,6 +74,8 @@ class ProjectXmlEvaluator {
 	static final COMPARISONS = ["==", "!=", "<=", "<", ">=", ">"];
 	static final HAXELIB_PREFIX = "haxelib:";
 	static final DEFINE_FLAG = "-D ";
+	static final REMAP_FLAG = "--remap ";
+	static final MACRO_FLAG = "--macro ";
 
 	static final CONFIG_PREFIX = "config:";
 	// <config> attributes that steer the parse instead of holding a value
@@ -81,6 +83,8 @@ class ProjectXmlEvaluator {
 
 	public final defines:Map<String, String> = [];
 	public final haxedefs:Map<String, String> = [];
+	public final remaps:Map<String, String> = [];
+	public final macros:Array<String> = [];
 	public final haxelibs:Array<{name:String, version:String}> = [];
 	public final sources:Array<String> = [];
 	/** <config> values flattened to the dot keys lime's ConfigData reads (`air.output-directory`). **/
@@ -285,7 +289,6 @@ class ProjectXmlEvaluator {
 	/**
 		A raw compiler flag: the name, then " " + value, substituted once more
 		as a whole. A `-D name[=value]` flag is a haxedef.
-		TODO: other flags (--remap, --macro) are not reported.
 	**/
 	function parseHaxeflag(element:Xml):Void {
 		var flag = attribute(element, "name");
@@ -293,9 +296,15 @@ class ProjectXmlEvaluator {
 			flag += " " + attribute(element, "value");
 		}
 		flag = substitute(flag);
-		if (!StringTools.startsWith(flag, DEFINE_FLAG)) return;
-		var define = splitDefine(StringTools.trim(flag.substr(DEFINE_FLAG.length)));
-		haxedefs.set(define.name, define.value);
+		if (StringTools.startsWith(flag, DEFINE_FLAG)) {
+			var define = splitDefine(StringTools.trim(flag.substr(DEFINE_FLAG.length)));
+			haxedefs.set(define.name, define.value);
+		} else if (StringTools.startsWith(flag, REMAP_FLAG)) {
+			var names = StringTools.trim(flag.substr(REMAP_FLAG.length)).split(":");
+			if (names.length == 2) remaps.set(names[0], names[1]);
+		} else if (StringTools.startsWith(flag, MACRO_FLAG)) {
+			macros.push(StringTools.trim(flag.substr(MACRO_FLAG.length)));
+		}
 	}
 
 	/** The attribute with its variables substituted; empty when absent. **/

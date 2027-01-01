@@ -80,7 +80,7 @@ public class HaxeImportModel extends HaxeImportableModel {
       if (qualifiedInfo.moduleName != null && qualifiedInfo.className == null) {
         qualifiedInfo = new FullyQualifiedInfo(qualifiedInfo.packageName, qualifiedInfo.moduleName, qualifiedInfo.moduleName, null);
       }
-      List<HaxeModel> items = HaxeProjectModel.fromElement(basePsi).resolve(qualifiedInfo, basePsi.getResolveScope());
+      List<HaxeModel> items = HaxeProjectModel.resolveWrittenAt(basePsi, qualifiedInfo);
       if (items != null && !items.isEmpty()) {
         result = items.stream()
           .filter(model -> model instanceof HaxeExposableModel)

@@ -168,7 +168,7 @@ public class HaxeUsingModel extends HaxeImportableModel {
 
   @NotNull
   private List<HaxeClassModel> computeClassModels() {
-    List<HaxeModel> result = HaxeProjectModel.fromElement(this.basePsi).resolve(getQualifiedInfo(), this.basePsi.getResolveScope());
+    List<HaxeModel> result = HaxeProjectModel.resolveWrittenAt(this.basePsi, getQualifiedInfo());
     if (result == null || result.isEmpty()) return List.of();
 
     return result.stream()

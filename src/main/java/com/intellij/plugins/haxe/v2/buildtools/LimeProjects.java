@@ -17,6 +17,8 @@ import com.intellij.plugins.haxe.config.FrameworkTarget;
 import com.intellij.plugins.haxe.config.HaxeTarget;
 import com.intellij.plugins.haxe.config.LimeTarget;
 import com.intellij.plugins.haxe.util.HaxeSdkUtilBase;
+import com.intellij.plugins.haxe.v2.buildsystem.HaxeBuildFileInfo;
+import com.intellij.plugins.haxe.v2.buildsystem.HaxeBuildFileInfo.HaxeDefine;
 import com.intellij.plugins.haxe.v2.buildsystem.HaxeBuildFileType;
 import com.intellij.plugins.haxe.v2.buildsystem.HxmlArguments;
 import com.intellij.plugins.haxe.v2.buildsystem.ProjectXmlParser;
@@ -44,6 +46,9 @@ public final class LimeProjects {
 
   /** The lime tool's built-in actions, offered for every lime-family build file. */
   public static final List<String> DEFAULT_ACTIONS = List.of("test", "run", "build", "clean");
+
+  private static final String LIME_LIBRARY = "lime";
+  private static final String OPENFL_LIBRARY = "openfl";
 
   /** The default action a lime-family file compiles with. */
   public static final String BUILD_ACTION = "build";
@@ -451,6 +456,36 @@ public final class LimeProjects {
   public static String hostPlatformTarget() {
     if (SystemInfo.isWindows) return "windows";
     return SystemInfo.isMac ? "mac" : "linux";
+  }
+
+  @NotNull
+  public static HaxeBuildFileInfo unevaluatedInfo(@NotNull HaxeBuildFileInfo raw, @NotNull String targetFlag) {
+    HaxeTarget target = targetFor(targetFlag);
+    boolean isOpenfl = raw.libraries().stream().anyMatch(library -> library.key().equals(OPENFL_LIBRARY));
+
+    List<HaxeDefine> defines = new ArrayList<>();
+    for (String name : platformDefines(targetFlag)) {
+      defines.add(new HaxeDefine(name, null));
+    }
+    if (isOpenfl) defines.add(new HaxeDefine(LIME_LIBRARY, null));
+    defines.addAll(raw.defines());
+    Map<String, String> remaps = isOpenfl && target != HaxeTarget.FLASH ? Map.of("flash", OPENFL_LIBRARY) : Map.of();
+    return new HaxeBuildFileInfo(target, null, List.copyOf(defines), raw.libraries(), raw.classpaths(), remaps, raw.macros());
+  }
+
+  @NotNull
+  private static List<String> platformDefines(@NotNull String targetFlag) {
+    return switch (targetFlag) {
+      case "flash" -> List.of("web");
+      case "air" -> List.of("air", "desktop");
+      case "html5", "electron" -> List.of("html5", "web");
+      case "webassembly" -> List.of("webassembly", "web", "native");
+      case "android", "ios", "tvos" -> List.of(targetFlag, "mobile", "native");
+      case "windows" -> List.of("windows", "desktop", "native");
+      case "mac" -> List.of("mac", "macos", "desktop", "native");
+      case "linux", "rpi" -> List.of("linux", "desktop", "native");
+      default -> platformDefines(hostPlatformTarget());
+    };
   }
 
   /// The project-xml config key lime's platform reads its export subdirectory
