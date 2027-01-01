@@ -86,6 +86,7 @@ public class HaxeImportModel extends HaxeImportableModel {
           .filter(model -> model instanceof HaxeExposableModel)
           .flatMap(model -> ((HaxeExposableModel)model).getExposedMembers().stream())
           .collect(Collectors.toSet());
+        removeModulesWithMainClass(result);
       }
     } else {
       Set<HaxeModel> exposedMembers = super.getExposedMembersInternal();
@@ -121,6 +122,14 @@ public class HaxeImportModel extends HaxeImportableModel {
     return exposeEnumValues((result));
   }
 
+
+  private static void removeModulesWithMainClass(@NotNull Set<HaxeModel> models) {
+    Set<String> classNames = models.stream()
+      .filter(model -> model instanceof HaxeClassModel)
+      .map(HaxeModel::getName)
+      .collect(Collectors.toSet());
+    models.removeIf(model -> model instanceof HaxeModuleModel && classNames.contains(model.getName()));
+  }
 
   @NotNull
   private Set<HaxeModel> exposeEnumValues(@NotNull Set<HaxeModel> enumModels) {
