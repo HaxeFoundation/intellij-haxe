@@ -17,6 +17,8 @@ import com.intellij.psi.PsiManager;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -47,7 +49,7 @@ public final class HaxeExternalClasspathStore {
   /** Replaces every module's external classpaths; a change refreshes the roots, the scopes and the highlighting. */
   public void replaceAll(@NotNull Map<String, List<ExternalClasspath>> classpathsByModuleName) {
     if (classpathsByModuleName.equals(byModuleName)) return;
-    byModuleName = Map.copyOf(classpathsByModuleName);
+    byModuleName = Collections.unmodifiableMap(new LinkedHashMap<>(classpathsByModuleName));
     refreshLater();
   }
 

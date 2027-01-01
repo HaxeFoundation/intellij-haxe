@@ -13,6 +13,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -69,6 +71,17 @@ public final class HaxeContainers {
     return baseDir == null ? null : baseDir.getPath();
   }
 
+  @NotNull
+  public static List<Module> modules(@NotNull Project project) {
+    Module rootModule = HaxeReadActions.compute(() -> projectRootModule(project));
+    // getModules() hands out the manager's cached array: sorting it in place mutates
+    // platform state, and two concurrent rebuilds sorting the same array break TimSort
+    List<Module> modules = new ArrayList<>(Arrays.asList(ModuleManager.getInstance(project).getModules()));
+    modules.sort(Comparator.comparing((Module module) -> !module.equals(rootModule))
+                   .thenComparing(Module::getName, String.CASE_INSENSITIVE_ORDER));
+    return modules;
+  }
+
   /**
    * The ids of the containers the tool window can show: the project node's
    * container first, then every other module.
@@ -78,7 +91,7 @@ public final class HaxeContainers {
     String projectNode = projectNodeContainerId(project);
     List<String> ids = new ArrayList<>();
     ids.add(projectNode);
-    for (Module module : ModuleManager.getInstance(project).getModules()) {
+    for (Module module : modules(project)) {
       if (!module.getName().equals(projectNode)) ids.add(module.getName());
     }
     return ids;

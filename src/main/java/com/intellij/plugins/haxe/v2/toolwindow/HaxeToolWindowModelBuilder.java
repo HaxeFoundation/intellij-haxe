@@ -29,7 +29,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -217,11 +216,7 @@ final class HaxeToolWindowModelBuilder {
       rawContainers.add(new RawContainer(rootContainerId, project.getName(), true, rootFiles));
     }
 
-    // getModules() hands out the manager's cached array: sorting it in place mutates
-    // platform state, and two concurrent rebuilds sorting the same array break TimSort
-    List<Module> modules = new ArrayList<>(Arrays.asList(ModuleManager.getInstance(project).getModules()));
-    modules.sort(Comparator.comparing(Module::getName, String.CASE_INSENSITIVE_ORDER));
-    for (Module module : modules) {
+    for (Module module : HaxeContainers.modules(project)) {
       if (module.equals(rootModule)) continue;
       List<FileEntry> files = mergeAndInspect(module.getName(), HaxeBuildFileScanner.scan(module));
       rawContainers.add(new RawContainer(module.getName(), module.getName(), false, files));

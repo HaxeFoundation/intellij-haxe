@@ -1,12 +1,19 @@
 package com.intellij.plugins.haxe.v2.buildtools;
 
 import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.application.WriteAction;
+import com.intellij.openapi.module.GeneralModuleType;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.plugins.haxe.HaxeCodeInsightFixtureTestCase;
 import com.intellij.plugins.haxe.v2.buildtools.settings.HaxeActiveBuildFileStore;
 import com.intellij.plugins.haxe.v2.buildtools.settings.HaxeBuildFilesStore;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -31,6 +38,19 @@ public class HaxeKnownBuildFilesTest extends HaxeCodeInsightFixtureTestCase {
 
     assertEquals(main.getPath(), effectiveActivePath());
     assertFalse(ReadAction.compute(() -> HaxeKnownBuildFiles.isKnown(getProject(), tests.getPath())));
+  }
+
+  @Test
+  @DisplayName("modules are listed by name after the project's own, whatever order the platform keeps them in")
+  public void testModulesAreListedInAFixedOrder() {
+    ModuleManager moduleManager = ModuleManager.getInstance(getProject());
+    String directory = myFixture.getTempDirPath();
+    for (String name : List.of("zeta", "Beta", "alpha")) {
+      WriteAction.runAndWait(() -> moduleManager.newModule(directory + "/" + name + ".iml", GeneralModuleType.TYPE_ID));
+    }
+    List<String> names = new ArrayList<>(HaxeContainers.modules(getProject()).stream().map(Module::getName).toList());
+    names.remove(myFixture.getModule().getName());
+    assertEquals(List.of("alpha", "Beta", "zeta"), names);
   }
 
   private String effectiveActivePath() {
