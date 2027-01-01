@@ -39,6 +39,7 @@ import static com.intellij.plugins.haxe.lang.lexer.HaxeTokenTypeSets.ONLY_COMMEN
 import static com.intellij.plugins.haxe.lang.lexer.HaxeTokenTypes.KUNTYPED;
 import static com.intellij.plugins.haxe.lang.psi.HaxeResolveChecks.buildExtractVarPath;
 import static com.intellij.plugins.haxe.lang.psi.impl.HaxeReferenceImpl.getLiteralClassName;
+import static com.intellij.plugins.haxe.lang.psi.impl.HaxeReferenceImpl.findParameterIndex;
 import static com.intellij.plugins.haxe.lang.psi.impl.HaxeReferenceImpl.tryToFindTypeFromCallExpression;
 import static com.intellij.plugins.haxe.lang.psi.impl.HaxeReferenceUtil.isStaticExtension;
 import static com.intellij.plugins.haxe.lang.psi.impl.HaxeReferenceUtil.wrapTypeInClassOrEnum;
@@ -750,24 +751,28 @@ public class HaxeExpressionEvaluatorHandlers {
   }
 
   private static ResultHolder tryGetTypeFromAssignToType(HaxeFunctionLiteral functionLiteral, HaxeParameter parameter, HaxeGenericResolver resolver) {
-    if(functionLiteral.getParent() instanceof  HaxeAssignExpression assignExpression) {
-      HaxeExpression leftExpression = assignExpression.getLeftExpression();
-      if (leftExpression != null) {
-        ResultHolder handle = handle(leftExpression, new HaxeExpressionEvaluatorContext(parameter), resolver);
-        if (handle.isFunctionType()) {
-          SpecificFunctionReference functionType = handle.getFunctionType();
-          HaxeParameterList parameterList = functionLiteral.getParameterList();
-          if(parameterList != null && functionType != null) {
-            int index = parameterList.getParameterList().indexOf(parameter);
-            List<HaxeArgument> arguments = functionType.getArguments();
-            if(index != -1 && index < arguments.size()) {
-              return arguments.get(index).getType();
-            }
-          }
-        }
+    ResultHolder expected = null;
+    PsiElement parent = functionLiteral.getParent();
+    if (parent instanceof HaxeAssignExpression assignExpression && assignExpression.getLeftExpression() != null) {
+      expected = handle(assignExpression.getLeftExpression(), new HaxeExpressionEvaluatorContext(parameter), resolver);
+    }
+    else if (parent instanceof HaxeVarInit || parent instanceof HaxeReturnStatement) {
+      expected = findExpectedTypeForUnify(functionLiteral);
+    }
+    if (expected != null && functionTypeOf(expected) instanceof SpecificFunctionReference functionType) {
+      int index = findParameterIndex(functionLiteral, parameter);
+      List<HaxeArgument> arguments = functionType.getArguments();
+      if (index != -1 && index < arguments.size()) {
+        return arguments.get(index).getType();
       }
     }
     return null;
+  }
+
+  @NotNull
+  private static SpecificTypeReference functionTypeOf(@NotNull ResultHolder holder) {
+    SpecificHaxeClassReference classType = holder.getClassType();
+    return classType == null ? holder.getType() : classType.fullyResolveUnderlyingTypeUnwrapNullTypeReference();
   }
 
   static ResultHolder handleNewExpression(

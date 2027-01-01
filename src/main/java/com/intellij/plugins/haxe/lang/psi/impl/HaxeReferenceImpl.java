@@ -1020,7 +1020,7 @@ abstract public class HaxeReferenceImpl extends HaxeStubBasedPsiElementBase<Haxe
       return null;
   }
 
-  private static int findParameterIndex(@NotNull HaxeFunctionLiteral literal, @NotNull PsiElement parameter) {
+  public static int findParameterIndex(@NotNull HaxeFunctionLiteral literal, @NotNull PsiElement parameter) {
     HaxeParameterList parameterList = literal.getParameterList();
     if (parameterList != null) {
       return parameterList.getParameterList().indexOf(parameter);
