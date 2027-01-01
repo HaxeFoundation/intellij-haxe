@@ -1419,6 +1419,25 @@ public class HaxeResolveUtil {
       return packages.reversed();
     }
 
+  @NotNull
+  public static List<PsiElement> searchInMacroImports(HaxeFileModel file, String name) {
+    List<PsiElement> results = new ArrayList<>(searchInMacroImportsOf(file, name));
+    walkDirectoryImports(file, importModel -> {
+      List<PsiElement> elements = searchInMacroImportsOf(importModel, name);
+      results.addAll(elements);
+      return elements.isEmpty();
+    });
+    return results;
+  }
+
+  private static List<PsiElement> searchInMacroImportsOf(HaxeFileModel file, String name) {
+    List<PsiElement> results = new ArrayList<>();
+    for (HaxeImportModel importModel : HaxeMacroContextImports.of(file.getFile()).reversed()) {
+      results.addAll(importModel.exposeAllByName(name));
+    }
+    return results;
+  }
+
   @Nullable
   public static PsiElement searchInSamePackage(@NotNull HaxeFileModel file, @NotNull String name, boolean checkForEnumValues, boolean expectedEnumIsConstructor) {
     final HaxePackageModel packageModel = file.getPackageModel();
