@@ -224,6 +224,13 @@ public class HaxeSemanticAnnotatorTest extends HaxeSemanticAnnotatorTestBase {
     myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
     doTestNoFixWithWarnings();
   }
+
+  @Test
+  @DisplayName("std prefix")
+  public void testStdPrefix() throws Throwable {
+    myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
+    doTestNoFixWithWarnings();
+  }
   @Test
   @DisplayName("type tags types in parentheses")
   public void testTypeTagsTypesInParentheses() throws Throwable {

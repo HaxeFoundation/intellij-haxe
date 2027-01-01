@@ -275,6 +275,7 @@ public final class HaxeResolver implements ResolveCache.AbstractResolver<HaxeRef
     if (result == null) result = checkIsForwardedName(reference);
     if (result == null) result = checkGlobalAlias(reference, referenceText);
     if (result == null) result = checkIsLocalModule(reference);
+    if (result == null) result = checkIsStdPrefix(reference, referenceText);
     if (result == null) result = checkIsMetadataSpecial(reference);
 
     if(result == null) {
