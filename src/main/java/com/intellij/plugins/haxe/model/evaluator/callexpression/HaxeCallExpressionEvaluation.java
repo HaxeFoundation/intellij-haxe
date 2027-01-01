@@ -141,15 +141,15 @@ public class HaxeCallExpressionEvaluation {
     // var newVar = Std.downcast(dynamicValue, Array);
 
     private ResultHolder addMissingTypeParametersIfNecessary(ResultHolder resolve) {
-        if(resolve != null && resolve.getClassType() != null ) {
+        if(resolve != null && resolve.getClassType() != null && !(resolve.getType() instanceof SpecificHaxeAnonymousReference)) {
             SpecificHaxeClassReference classType = resolve.getClassType();
             HaxeClassModel classModel = classType.getHaxeClassModel();
             if(classModel != null) {
                 ResultHolder instanceType = classModel.getInstanceType();
                 @NotNull ResultHolder[] currentSpecifics = classType.getSpecifics();
                 @NotNull ResultHolder[] expectedSpecifics = instanceType.getClassType().getSpecifics();
-                if(currentSpecifics.length == 0 &&  expectedSpecifics.length != 0) {
-                    return instanceType;
+                if(currentSpecifics.length == 0) {
+                    return expectedSpecifics.length != 0 ? instanceType : resolve;
                 }else {
                     @NotNull ResultHolder[]  specs = new  ResultHolder[currentSpecifics.length];
                     for (int i = 0; i < currentSpecifics.length; i++) {

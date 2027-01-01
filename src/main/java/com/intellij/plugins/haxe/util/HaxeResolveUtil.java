@@ -410,7 +410,7 @@ public class HaxeResolveUtil {
 
   private static boolean couldContributeTypeParameters(@Nullable PsiElement element) {
     if (null == element) return false;
-    if (element instanceof HaxeAnonymousType) return false; // Is also a HaxeClass.
+    if (element instanceof HaxeAnonymousType || element instanceof HaxeObjectLiteral || element instanceof HaxeTypeListPart) return false; // Is also a HaxeClass.
     if (element instanceof HaxeMethod && ((HaxeMethod)element).hasTypeParameters()) {
       return true;
     }

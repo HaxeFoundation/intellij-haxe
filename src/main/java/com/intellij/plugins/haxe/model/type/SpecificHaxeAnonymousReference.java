@@ -51,6 +51,44 @@ public class SpecificHaxeAnonymousReference extends SpecificHaxeClassReference {
 
   @Override
   public @NotNull HaxeGenericResolver getGenericResolver() {
-    return genericResolver;
+    return new HaxeGenericResolver().addAll(genericResolver);
+  }
+
+  @Override
+  public SpecificHaxeClassReference withConstantValue(Object constantValue) {
+    return copy(constantValue, null, context);
+  }
+
+  @Override
+  public SpecificTypeReference withRangeConstraint(HaxeRange range) {
+    return getRangeConstraint() == range ? this : copy(getConstant(), range, context);
+  }
+
+  @Override
+  public SpecificTypeReference withElementContext(PsiElement element) {
+    return copy(getConstant(), getRangeConstraint(), element);
+  }
+
+  private SpecificHaxeAnonymousReference copy(@Nullable Object constantValue, @Nullable HaxeRange range, @NotNull PsiElement context) {
+    return new SpecificHaxeAnonymousReference(getHaxeClassReference(), genericResolver, constantValue, range, context);
+  }
+
+  @NotNull
+  SpecificHaxeClassReference resolvedWith(@NotNull HaxeGenericResolver resolver) {
+    HaxeGenericResolver resolved = resolver.parametersVisibleAt(getHaxeClass());
+    if (genericResolver != null) resolved.addAll(genericResolver.withTypesResolvedBy(resolver));
+    return new SpecificHaxeAnonymousReference(getHaxeClassReference(), resolved, getConstant(), getRangeConstraint(), getElementContext());
+  }
+
+  @Override
+  public void appendCacheKey(@NotNull StringBuilder out, @NotNull Set<SpecificTypeReference> walkPath) {
+    super.appendCacheKey(out, walkPath);
+    if (genericResolver == null || !walkPath.add(this)) return;
+    try {
+      genericResolver.appendCacheKey(out, walkPath);
+    }
+    finally {
+      walkPath.remove(this);
+    }
   }
 }

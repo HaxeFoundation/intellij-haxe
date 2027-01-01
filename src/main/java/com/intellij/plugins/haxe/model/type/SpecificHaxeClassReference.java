@@ -483,6 +483,7 @@ public class SpecificHaxeClassReference extends SpecificTypeReference {
   public ResultHolder replaceUnknownsWithTypeParameter() {
     if (getHaxeClassModel() == null) return this.createHolder();
     List<HaxeGenericParamModel> params = getHaxeClassModel().getGenericParams();
+    if (params.isEmpty()) return this.createHolder();
     ResultHolder[] newSpecifics = new ResultHolder[params.size()];
     for (HaxeGenericParamModel param : params) {
       int index = param.getIndex();
