@@ -77,6 +77,7 @@ public class HaxeUnresolvedTypeInspection extends HaxeInspection {
     if (classesFound || membersFound) {
       // operator overload metas have no "real" references - the check is skipped
       if (isCompileTimeMeta(expression, HaxeMeta.OP)) return;
+      if (HaxeUncheckedNames.contains(expression)) return;
       // a HaxeType's reference expression is visited both as the type's child
       // and as a reference in its own right - report the span once
       TextRange textRange = expression.getTextRange();

@@ -1,0 +1,134 @@
+package com.intellij.plugins.haxe.ide.inspections.resolve;
+
+import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.plugins.haxe.lang.lexer.HaxeTokenTypes;
+import com.intellij.plugins.haxe.lang.psi.*;
+import com.intellij.plugins.haxe.model.HaxeAbstractClassModel;
+import com.intellij.plugins.haxe.model.HaxeClassModel;
+import com.intellij.plugins.haxe.model.HaxeGenericParamModel;
+import com.intellij.plugins.haxe.model.HaxeMethodModel;
+import com.intellij.plugins.haxe.model.evaluator.HaxeExpressionEvaluator;
+import com.intellij.plugins.haxe.model.evaluator.HaxeExpressionUsageUtil;
+import com.intellij.plugins.haxe.model.type.ResultHolder;
+import com.intellij.plugins.haxe.model.type.SpecificHaxeClassReference;
+import com.intellij.plugins.haxe.model.type.SpecificTypeReference;
+import com.intellij.plugins.haxe.util.UsefulPsiTreeUtil;
+import com.intellij.psi.PsiDirectory;
+import com.intellij.psi.PsiDirectoryContainer;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
+import com.intellij.psi.tree.IElementType;
+import com.intellij.psi.util.PsiTreeUtil;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+final class HaxeUncheckedNames {
+
+  private static final int MAX_CONSTRAINTS = 20;
+
+  private HaxeUncheckedNames() {
+  }
+
+  static boolean contains(@NotNull HaxeReferenceExpression reference) {
+    return isInUntypedCode(reference)
+           || isMemberOfOpenValue(reference)
+           || mayBeEnumValueOfUnknownParameter(reference);
+  }
+
+  private static boolean mayBeEnumValueOfUnknownParameter(@NotNull HaxeReferenceExpression reference) {
+    return receiverOf(reference) == null
+           && StringUtil.isCapitalized(reference.getText())
+           && reference.getParent() instanceof HaxeCallExpressionList arguments
+           && arguments.getParent() instanceof HaxeCallExpression call
+           && call.getExpression() instanceof HaxeReferenceExpression function
+           && hasUnknownParameters(function);
+  }
+
+  private static boolean hasUnknownParameters(@NotNull HaxeReferenceExpression function) {
+    return function.resolve() == null && !contains(function);
+  }
+
+  private static boolean isInUntypedCode(@NotNull PsiElement element) {
+    for (PsiElement current = element; current != null && !(current instanceof PsiFile); current = current.getParent()) {
+      PsiElement previous = UsefulPsiTreeUtil.getPrevSiblingSkipWhiteSpacesAndComments(current);
+      if (previous == null) continue;
+      IElementType type = previous.getNode().getElementType();
+      if (type == HaxeTokenTypes.KUNTYPED || type == HaxeTokenTypes.UNTYPED_KEYWORD) return true;
+    }
+    return false;
+  }
+
+  private static boolean isMemberOfOpenValue(@NotNull HaxeReferenceExpression reference) {
+    if (PsiTreeUtil.getParentOfType(reference, HaxeType.class) != null) return false;
+    HaxeExpression receiver = receiverOf(reference);
+    if (receiver == null || receiver instanceof HaxeSuperExpression) return false;
+
+    HaxeExpression named = receiver instanceof HaxeCallExpression call ? call.getExpression() : receiver;
+    if (named instanceof HaxeReferenceExpression namedReference) {
+      PsiElement target = namedReference.resolve();
+      if (target == null) return contains(namedReference);
+      if (named == receiver && isTypeOrPackage(target)) return false;
+    }
+    ResultHolder result = HaxeExpressionEvaluator.evaluate(receiver, null).result;
+    if (result == null || result.isUnknown()) return true;
+    SpecificHaxeClassReference classType = result.getClassType();
+    SpecificTypeReference type = classType == null ? result.getType() : classType.fullyResolveTypeDefAndUnwrapNullTypeReference();
+    if (isOpen(type)) return true;
+    if (!HaxeExpressionUsageUtil.isOpenTypeParameter(type, reference)) return false;
+    SpecificTypeReference constraint = type instanceof SpecificHaxeClassReference typeParameter ? constraintOf(typeParameter.getHaxeClassModel()) : null;
+    return constraint == null || isOpen(constraint);
+  }
+
+  private static boolean isOpen(@NotNull SpecificTypeReference type) {
+    return type.isUnknown() || type.isDynamic() || forwardsDynamic(type) || answersAnyName(type);
+  }
+
+  @Nullable
+  private static SpecificTypeReference constraintOf(@Nullable HaxeClassModel typeParameter) {
+    HaxeClassModel current = typeParameter;
+    for (int depth = 0; depth < MAX_CONSTRAINTS && current instanceof HaxeGenericParamModel parameter; depth++) {
+      ResultHolder constraint = parameter.getConstraint(null);
+      if (constraint == null) return null;
+      SpecificTypeReference type = constraint.getClassType() == null
+                                   ? constraint.getType()
+                                   : constraint.getClassType().fullyResolveTypeDefAndUnwrapNullTypeReference();
+      if (!type.isTypeParameter()) return type;
+      current = type instanceof SpecificHaxeClassReference next ? next.getHaxeClassModel() : null;
+    }
+    return null;
+  }
+
+  private static boolean answersAnyName(@NotNull SpecificTypeReference type) {
+    return type instanceof SpecificHaxeClassReference reference
+           && reference.getHaxeClassModel() instanceof HaxeAbstractClassModel model
+           && model.getMethodsSelf(null).stream().anyMatch(HaxeMethodModel::isFieldAccessor);
+  }
+
+  private static boolean forwardsDynamic(@NotNull SpecificTypeReference type) {
+    if (!(type instanceof SpecificHaxeClassReference reference)
+        || !(reference.getHaxeClassModel() instanceof HaxeAbstractClassModel model)
+        || !model.hasForwards()) {
+      return false;
+    }
+    SpecificTypeReference underlying = model.getUnderlyingType();
+    if (underlying instanceof SpecificHaxeClassReference underlyingClass) {
+      underlying = underlyingClass.fullyResolveTypeDefAndUnwrapNullTypeReference();
+    }
+    return underlying != null && underlying.isDynamic();
+  }
+
+  @Nullable
+  private static HaxeExpression receiverOf(@NotNull HaxeReferenceExpression reference) {
+    PsiElement first = UsefulPsiTreeUtil.getFirstChildSkipWhiteSpacesAndComments(reference);
+    return first instanceof HaxeExpression expression ? expression : null;
+  }
+
+  private static boolean isTypeOrPackage(@NotNull PsiElement target) {
+    PsiElement declaration = target instanceof HaxeComponentName ? target.getParent() : target;
+    return declaration instanceof HaxeClass
+           || declaration instanceof HaxeModule
+           || declaration instanceof PsiFile
+           || declaration instanceof PsiDirectory
+           || declaration instanceof PsiDirectoryContainer;
+  }
+}
