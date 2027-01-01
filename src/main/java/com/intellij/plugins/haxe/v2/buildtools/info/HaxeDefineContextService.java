@@ -20,6 +20,7 @@ import com.intellij.plugins.haxe.v2.buildsystem.*;
 import com.intellij.plugins.haxe.v2.buildsystem.HaxeBuildFileInfo.HaxeDefine;
 import com.intellij.plugins.haxe.v2.buildsystem.HaxeBuildFileInfo.HaxeLibDependency;
 import com.intellij.plugins.haxe.v2.buildtools.*;
+import com.intellij.plugins.haxe.v2.buildtools.context.HaxePackageRemaps;
 import com.intellij.plugins.haxe.v2.buildtools.context.HaxeResolveContext;
 import com.intellij.plugins.haxe.v2.buildtools.context.HaxeResolveContexts;
 import com.intellij.plugins.haxe.v2.buildtools.libraries.HaxeLibraryDefinesStore;
@@ -391,6 +392,7 @@ public final class HaxeDefineContextService implements Disposable, HaxeBuildSett
         HaxeDefineContextInvalidator.invalidateConditionalFilesOf(project, changed);
       }
     }
+    HaxePackageRemaps.getInstance(project).refresh();
   }
 
   /**

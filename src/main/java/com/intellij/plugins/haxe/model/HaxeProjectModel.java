@@ -25,6 +25,7 @@ import com.intellij.openapi.roots.ModuleRootListener;
 import com.intellij.openapi.roots.OrderEnumerator;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.plugins.haxe.v2.buildtools.context.HaxePackageRemaps;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
@@ -169,6 +170,28 @@ public class HaxeProjectModel {
     }
 
     return result;
+  }
+
+  @Nullable
+  public static List<HaxeModel> resolveWrittenAt(@NotNull PsiElement element, @Nullable FullyQualifiedInfo info) {
+    HaxeProjectModel model = fromElement(element);
+    GlobalSearchScope scope = element.getResolveScope();
+    if (info != null && info.packageName != null) {
+      String remappedPackage = HaxePackageRemaps.remap(info.packageName, element);
+      if (!remappedPackage.equals(info.packageName)) {
+        FullyQualifiedInfo remappedInfo =
+          new FullyQualifiedInfo(remappedPackage, info.moduleName, info.className, info.memberName, info.parameterName);
+        List<HaxeModel> remapped = model.resolve(remappedInfo, scope);
+        if (remapped != null && !remapped.isEmpty()) return remapped;
+      }
+    }
+    return model.resolve(info, scope);
+  }
+
+  @Nullable
+  public HaxeFileModel findModule(@NotNull String packageName, @NotNull String moduleName) {
+    List<HaxeSourceRootModel> roots = getRoots();
+    return roots.isEmpty() ? null : new HaxePackageModel(roots.getFirst(), packageName, null).getFileModel(moduleName);
   }
 
   @Nullable

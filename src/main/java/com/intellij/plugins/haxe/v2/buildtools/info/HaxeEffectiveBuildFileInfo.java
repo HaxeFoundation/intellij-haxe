@@ -60,7 +60,7 @@ public final class HaxeEffectiveBuildFileInfo {
     String targetFlag = LimeProjects.selectedTargetFlag(project, type, buildFile.file());
     HaxeBuildFileInfo evaluated = HaxeLimeProjectInfoService.getInstance(project)
       .getCachedOrSchedule(buildFile, targetFlag, environmentSdk, onEvaluated);
-    if (evaluated == null) return raw.withTarget(LimeProjects.targetFor(targetFlag), null);
+    if (evaluated == null) return LimeProjects.unevaluatedInfo(raw, targetFlag);
     List<HaxeLibDependency> libraries = !evaluated.libraries().isEmpty() ? evaluated.libraries() : raw.libraries();
     return evaluated.withLibraries(libraries);
   }

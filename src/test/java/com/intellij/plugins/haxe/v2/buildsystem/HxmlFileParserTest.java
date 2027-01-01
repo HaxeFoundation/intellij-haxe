@@ -10,6 +10,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.FieldSource;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
@@ -119,6 +120,22 @@ public class HxmlFileParserTest {
       --custom-target rust
       """);
     assertEquals(List.of(new HaxeDefine("custom_target", null), new HaxeDefine("target.name", "go")), withPath.defines());
+  }
+
+  @Test
+  @DisplayName("remap flags name the packages compiled as another one")
+  public void remapFlagsNameThePackagesCompiledAsAnotherOne() {
+    HaxeBuildFileInfo info = HxmlFileParser.parse("""
+      --remap flash:openfl
+      -js bin/app.js
+      --remap malformed
+      --remap old.pack:new.pack
+      --macro keep('a b')
+      """);
+
+    assertEquals(Map.of("flash", "openfl", "old.pack", "new.pack"), info.packageRemaps());
+    assertEquals(info.packageRemaps(), info.withTarget(HaxeTarget.HL, null).withLibraries(List.of()).packageRemaps());
+    assertEquals(List.of("keep('a b')"), info.withTarget(HaxeTarget.HL, null).withLibraries(List.of()).macros());
   }
 
   @Test

@@ -30,6 +30,7 @@ class TestMain {
 		assetLibraryHandlerPullsHandlerHaxelib();
 		haxedefRemoveDropsTheHaxedef();
 		haxeflagDefineFoldsIntoHaxedefs();
+		haxeflagRemapIsReported();
 		setBuildDirMovesTheExportRoot();
 		unknownVariableStaysLiteral();
 		comparisonsResolveAsStrings();
@@ -260,6 +261,24 @@ class TestMain {
 		assertTrue(result.haxedefs.exists("joined"), "-D name in one attribute");
 		assertTrue(result.haxedefs.exists("compiler"), "<compilerflag> is the same element");
 		assertTrue(!result.haxedefs.exists("--remap"), "a flag other than -D is no haxedef");
+	}
+
+	static function haxeflagRemapIsReported():Void {
+		var xml = '<project>
+			<haxeflag name="--remap" value="flash:openfl"/>
+			<haxeflag name="--remap joined:target"/>
+			<haxeflag name="--remap" value="skipped:target" unless="kept"/>
+			<haxeflag name="--macro" value="keep(\'a:b\')"/>
+			<set name="kept"/>
+			<haxeflag name="--remap" value="later:target" unless="kept"/>
+		</project>';
+		var result = evaluate(xml);
+		assertEquals("openfl", result.remaps.get("flash"), "--remap as name, package:target as value");
+		assertEquals("target", result.remaps.get("joined"), "--remap in one attribute");
+		assertEquals("target", result.remaps.get("skipped"), "the condition holds before the define is set");
+		assertTrue(!result.remaps.exists("later"), "an excluded flag is not reported");
+		assertTrue(Lambda.count(result.remaps) == 3, "no other flag is a remap");
+		assertEquals("keep('a:b')", result.macros.join("|"), "--macro as name, the call as value");
 	}
 
 	static function setBuildDirMovesTheExportRoot():Void {

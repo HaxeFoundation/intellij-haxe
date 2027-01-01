@@ -47,6 +47,7 @@ import com.intellij.plugins.haxe.model.evaluator.HaxeExpressionEvaluator;
 import com.intellij.plugins.haxe.model.evaluator.HaxeExpressionEvaluatorContext;
 import com.intellij.plugins.haxe.model.evaluator.HaxePatternMatchedType;
 import com.intellij.plugins.haxe.model.type.*;
+import com.intellij.plugins.haxe.v2.buildtools.context.HaxePackageRemaps;
 import com.intellij.psi.*;
 import com.intellij.psi.impl.source.tree.LeafPsiElement;
 import com.intellij.psi.search.GlobalSearchScope;
@@ -174,7 +175,9 @@ public class HaxeResolveUtil {
     }
     final PsiManager psiManager = context.getManager();
     final GlobalSearchScope scope = getScopeForElement(context);
-    return findClassByQName(qName, psiManager, scope);
+    final String remappedName = HaxePackageRemaps.remap(qName, context);
+    final HaxeClass remapped = remappedName.equals(qName) ? null : findClassByQName(remappedName, psiManager, scope);
+    return remapped != null ? remapped : findClassByQName(qName, psiManager, scope);
   }
   @Nullable
   public static PsiElement findClassOrMemberByQName(final @Nullable String qName, final @Nullable PsiElement context) {

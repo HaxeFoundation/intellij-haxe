@@ -503,6 +503,12 @@ public class HaxeSemanticAnnotatorTest extends HaxeSemanticAnnotatorTestBase {
     }
 
     @Test
+    @DisplayName("override of a method a build macro adds")
+    public void testOverrideOfGeneratedMethod() throws Exception {
+      doTestNoFixWithWarnings();
+    }
+
+    @Test
     @DisplayName("no error on constrained generic overrides")
     public void testNoErrorOnConstrainedGenericOverrides() throws Exception {
       doTestNoFixWithWarnings();

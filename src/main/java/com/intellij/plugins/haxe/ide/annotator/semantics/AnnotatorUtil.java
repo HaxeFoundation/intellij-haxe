@@ -2,10 +2,12 @@ package com.intellij.plugins.haxe.ide.annotator.semantics;
 
 import com.intellij.lang.injection.InjectedLanguageManager;
 import com.intellij.plugins.haxe.lang.parser.HaxePsiDocCommentImpl;
+import com.intellij.plugins.haxe.lang.psi.HaxeClass;
 import com.intellij.plugins.haxe.lang.psi.impl.HaxeInactiveBody;
 import com.intellij.plugins.haxe.metadata.psi.HaxeMeta;
 import com.intellij.plugins.haxe.model.HaxeClassModel;
 import com.intellij.plugins.haxe.model.HaxeClassReferenceModel;
+import com.intellij.plugins.haxe.v2.buildtools.context.HaxeGlobalBuildMacros;
 import com.intellij.plugins.haxe.v2.compiler.settings.HaxeCompilerSettings;
 import com.intellij.plugins.haxe.v2.display.HaxeGeneratedCodePreview;
 import com.intellij.psi.PsiElement;
@@ -15,8 +17,10 @@ import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 
@@ -98,7 +102,8 @@ public class AnnotatorUtil {
    * implements, at any distance.
    */
   public static boolean hasMacroForCodeGeneration(@NotNull HaxeClassModel clazz) {
-    if (clazz.hasCompileTimeMeta(HaxeMeta.BUILD)) return true;
+    if (clazz.hasCompileTimeMeta(HaxeMeta.BUILD) || clazz.hasCompileTimeMeta(HaxeMeta.GENERIC_BUILD)) return true;
+    if (HaxeGlobalBuildMacros.rewrite(clazz.haxeClass)) return true;
     List<HaxeClassModel> superTypes = superTypesOf(clazz);
     for (int i = 0; i < superTypes.size(); i++) {
       HaxeClassModel model = superTypes.get(i);
@@ -106,6 +111,16 @@ public class AnnotatorUtil {
       for (HaxeClassModel superType : superTypesOf(model)) {
         if (!superTypes.contains(superType)) superTypes.add(superType);
       }
+    }
+    return false;
+  }
+
+  public static boolean inheritsFromMacroBuiltClass(@NotNull HaxeClassModel clazz) {
+    Set<HaxeClass> visited = new HashSet<>();
+    HaxeClassModel parent = clazz.getParentClass();
+    while (parent != null && visited.add(parent.haxeClass)) {
+      if (hasMacroForCodeGeneration(parent)) return true;
+      parent = parent.getParentClass();
     }
     return false;
   }

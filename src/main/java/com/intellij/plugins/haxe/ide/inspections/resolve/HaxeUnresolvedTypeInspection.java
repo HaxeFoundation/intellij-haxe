@@ -11,16 +11,12 @@ import com.intellij.plugins.haxe.ide.annotator.HaxeProblemReporter;
 import com.intellij.plugins.haxe.ide.annotator.semantics.AnnotatorUtil;
 import com.intellij.plugins.haxe.lang.psi.*;
 import com.intellij.plugins.haxe.lang.psi.indexes.unified.*;
-import com.intellij.plugins.haxe.metadata.psi.HaxeMeta;
-import com.intellij.plugins.haxe.metadata.psi.HaxeMetadataCompileTimeMeta;
-import com.intellij.plugins.haxe.metadata.psi.impl.HaxeMetadataTypeName;
 import com.intellij.plugins.haxe.model.HaxeBaseMemberModel;
 import com.intellij.plugins.haxe.model.HaxeMemberModel;
 import com.intellij.plugins.haxe.util.HaxeResolveUtil;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.search.GlobalSearchScope;
-import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -75,8 +71,7 @@ public class HaxeUnresolvedTypeInspection extends HaxeInspection {
     boolean membersFound = !members.isEmpty();
 
     if (classesFound || membersFound) {
-      // operator overload metas have no "real" references - the check is skipped
-      if (isCompileTimeMeta(expression, HaxeMeta.OP)) return;
+      if (HaxeUncheckedNames.isMetadataText(expression) || HaxeUncheckedNames.contains(expression)) return;
       // a HaxeType's reference expression is visited both as the type's child
       // and as a reference in its own right - report the span once
       TextRange textRange = expression.getTextRange();
@@ -93,11 +88,6 @@ public class HaxeUnresolvedTypeInspection extends HaxeInspection {
       }
       problem.create();
     }
-  }
-
-  private static boolean isCompileTimeMeta(HaxeReferenceExpression expression, HaxeMetadataTypeName metadataTypeName) {
-    HaxeMetadataCompileTimeMeta type = PsiTreeUtil.getParentOfType(expression, HaxeMetadataCompileTimeMeta.class);
-    return type != null && type.isType(metadataTypeName);
   }
 
   private static List<HaxeMemberModel> findStaticMembers(@NotNull String memberName,

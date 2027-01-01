@@ -8,6 +8,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -21,6 +22,8 @@ public class HaxeLimeParserOutputTest {
       {
         "defines": {"lime": "8.0.2", "windows": "1", "expect-lime-version": "7.7.0+"},
         "haxedefs": {"tools": "8.0.2", "flagOnly": "", "windows": ""},
+        "remaps": {"flash": "openfl"},
+        "macros": ["keep('a')"],
         "haxelibs": [{"name": "lime", "version": "8.0.2"}, {"name": "local"}],
         "sources": ["src", "gen"],
         "app": {"path": "Export", "file": "Game"},
@@ -36,6 +39,8 @@ public class HaxeLimeParserOutputTest {
                  info.defines());
     assertEquals(List.of(new HaxeLibDependency("lime", "8.0.2"), new HaxeLibDependency("local", null)), info.libraries());
     assertEquals(List.of("src", "gen"), info.classpaths());
+    assertEquals(Map.of("flash", "openfl"), info.packageRemaps());
+    assertEquals(List.of("keep('a')"), info.macros());
   }
 
   @Test
@@ -63,6 +68,7 @@ public class HaxeLimeParserOutputTest {
     assertTrue(info.defines().isEmpty());
     assertTrue(info.libraries().isEmpty());
     assertTrue(info.classpaths().isEmpty());
+    assertTrue(info.packageRemaps().isEmpty());
   }
 
   @Test

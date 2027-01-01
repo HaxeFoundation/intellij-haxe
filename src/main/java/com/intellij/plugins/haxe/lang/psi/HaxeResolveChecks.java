@@ -27,6 +27,7 @@ import com.intellij.plugins.haxe.util.HaxeAbstractForwardUtil;
 import com.intellij.plugins.haxe.util.HaxeDebugUtil;
 import com.intellij.plugins.haxe.util.HaxeResolveUtil;
 import com.intellij.plugins.haxe.util.UsefulPsiTreeUtil;
+import com.intellij.plugins.haxe.v2.buildtools.context.HaxePackageRemaps;
 import com.intellij.psi.*;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.util.containers.ArrayListSet;
@@ -168,8 +169,7 @@ public final class HaxeResolveChecks {
 
   private static @Nullable List<@NotNull PsiElement> checkQualifiedName(@NotNull HaxeReference reference) {
     if (PsiNameHelper.getInstance(reference.getProject()).isQualifiedName(reference.getText())) {
-      List<HaxeModel> resolvedPackage =
-        HaxeProjectModel.fromElement(reference).resolve(new FullyQualifiedInfo(reference.getText()), reference.getResolveScope());
+      List<HaxeModel> resolvedPackage = HaxeProjectModel.resolveWrittenAt(reference, new FullyQualifiedInfo(reference.getText()));
       if (resolvedPackage != null && !resolvedPackage.isEmpty() && resolvedPackage.getFirst() instanceof HaxePackageModel) {
         LogResolution(reference, "via project qualified name.");
         return Collections.singletonList(resolvedPackage.getFirst().getBasePsi());
@@ -2654,7 +2654,12 @@ public final class HaxeResolveChecks {
 
   private static PsiElement resolveQualifiedReference(HaxeReference reference) {
     String qualifiedName = reference.getText();
+    String remappedName = HaxePackageRemaps.remap(qualifiedName, reference);
+    PsiElement remapped = remappedName.equals(qualifiedName) ? null : resolveQualifiedName(reference, remappedName);
+    return remapped != null ? remapped : resolveQualifiedName(reference, qualifiedName);
+  }
 
+  private static PsiElement resolveQualifiedName(HaxeReference reference, String qualifiedName) {
     final FullyQualifiedInfo qualifiedInfo = new FullyQualifiedInfo(qualifiedName);
     // if chain is longer than just to a member  we ignore it
     // ex. Package.MyClass.someVariable.SomeValueInVariableType
