@@ -20,13 +20,10 @@
 package com.intellij.plugins.haxe.util;
 
 import com.intellij.plugins.haxe.lang.psi.*;
-import com.intellij.plugins.haxe.model.HaxeImportModel;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiPackage;
 import com.intellij.psi.PsiWhiteSpace;
-import com.intellij.util.SmartList;
-import com.intellij.util.containers.MultiMap;
 import lombok.CustomLog;
 
 import org.jetbrains.annotations.NotNull;
@@ -88,42 +85,15 @@ public class HaxeImportUtil {
     return result;
   }
 
-  private static void removeUnusedWildcards(Collection<PsiElement> classesInFile, List<HaxeImportStatement> usefulStatements) {
-    final MultiMap<PsiElement, HaxeImportModel> referenceMap = new MultiMap<>();
-
-    usefulStatements.forEach(statement -> classesInFile.forEach(referencedElement -> {
-      if (referencedElement instanceof HaxeClass ||
-          referencedElement instanceof HaxeFieldDeclaration ||
-          referencedElement instanceof HaxeMethod) {
-        HaxeNamedComponent component = (HaxeNamedComponent)referencedElement;
-        if (statement.getModel().exposeByName(component.getName()) != null) {
-          referenceMap.putValue(referencedElement, statement.getModel());
-        }
-      }
-      else if (referencedElement instanceof HaxeReference) {
-        if (statement.getModel().exposeByName(referencedElement.getText()) != null) {
-          referenceMap.putValue(referencedElement, statement.getModel());
-        }
-      }
-    }));
-
-    List<HaxeImportModel> uniqueWildcards = new SmartList<>();
-    List<HaxeImportModel> notUniqueWildcards = new SmartList<>();
-    for (PsiElement key : referenceMap.keySet()) {
-      Collection<HaxeImportModel> imports = referenceMap.get(key);
-      for (HaxeImportModel statement : imports) {
-        if (statement.hasWildcard()) {
-          if (imports.size() > 1 && !uniqueWildcards.contains(statement) && !notUniqueWildcards.contains(statement)) {
-            notUniqueWildcards.add(statement);
-          }
-          if (imports.size() == 1 && !uniqueWildcards.contains(statement)) {
-            uniqueWildcards.add(statement);
-          }
-        }
-      }
+  private static void removeUnusedWildcards(Collection<PsiElement> references, List<HaxeImportStatement> usefulStatements) {
+    Set<HaxeImportStatement> needed = new HashSet<>();
+    for (PsiElement reference : references) {
+      List<HaxeImportStatement> exposing = usefulStatements.stream()
+        .filter(statement -> isStatementExposesReference(statement, reference))
+        .toList();
+      if (!exposing.isEmpty() && exposing.stream().allMatch(statement -> statement.getModel().hasWildcard())) needed.add(exposing.getLast());
     }
-
-    notUniqueWildcards.forEach(model -> usefulStatements.remove(model.getBasePsi()));
+    usefulStatements.removeIf(statement -> statement.getModel().hasWildcard() && !needed.contains(statement));
   }
 
 
@@ -146,6 +116,7 @@ public class HaxeImportUtil {
         if (workElement instanceof HaxeReference reference) {
           // ignore String literals, these refrences only makes sense in ObjectLiterals
          if(reference instanceof HaxeStringLiteralExpression) {
+           super.visitElement(element);
            return;
          }
 

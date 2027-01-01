@@ -25,6 +25,10 @@ import com.intellij.util.ArrayUtil;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 /**
  * Created by fedorkorotkov.
  */
@@ -111,6 +115,30 @@ public class HaxeImportOptimizerTest extends HaxeLightFixtureTestCase {
   @DisplayName("reorder imports issue 493")
   public void testReorderImportsIssue493() throws Throwable {
     runOptimizeAction("js/Browser.hx", "js/Cookie.hx", "js/Lib.hx");
+  }
+
+  @Test
+  @DisplayName("a wildcard stays for one name among many that are imported by themselves")
+  public void testWildcardNextToExplicitImports() {
+    StringBuilder imports = new StringBuilder();
+    StringBuilder fields = new StringBuilder("  var last:Rest;\n");
+    for (int i = 0; i < 12; i++) {
+      myFixture.addFileToProject("pack/Named" + i + ".hx", "package pack; class Named" + i + " {}");
+      imports.append("import pack.Named").append(i).append(";\n");
+      fields.append("  var n").append(i).append(":Named").append(i).append(";\n");
+    }
+    myFixture.addFileToProject("pack/Rest.hx", "package pack; class Rest {}");
+    myFixture.addFileToProject("other/Rest.hx", "package other; class Rest {}");
+    String body = "\nclass Test {\n" + fields + "}";
+    assertOptimized("import pack.*;\n" + imports + body, "import pack.*;\n" + imports + body);
+    assertOptimized("import other.*;\nimport pack.*;\n" + imports + body, "import pack.*;\n" + imports + body);
+  }
+
+  private void assertOptimized(String before, String after) {
+    myFixture.configureByText("Test.hx", before);
+    OptimizeImportsAction.actionPerformedImpl(DataManager.getInstance().getDataContext(myFixture.getEditor().getContentComponent()));
+    List<String> expected = after.lines().filter(line -> line.startsWith("import")).sorted().toList();
+    assertEquals(expected, myFixture.getEditor().getDocument().getText().lines().filter(line -> line.startsWith("import")).sorted().toList());
   }
 
   private void runOptimizeAction(String... additionalFiles) throws Throwable {
