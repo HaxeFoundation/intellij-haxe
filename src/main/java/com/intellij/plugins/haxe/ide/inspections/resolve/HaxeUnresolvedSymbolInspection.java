@@ -23,7 +23,6 @@ import com.intellij.plugins.haxe.HaxeBundle;
 import com.intellij.plugins.haxe.ide.annotator.HaxeAnnotatingVisitor;
 import com.intellij.plugins.haxe.ide.inspections.intentions.HaxeIntroduceFieldIntention;
 import com.intellij.plugins.haxe.lang.psi.*;
-import com.intellij.plugins.haxe.metadata.psi.HaxeMetadataCompileTimeMeta;
 import com.intellij.plugins.haxe.model.HaxeClassModel;
 import com.intellij.plugins.haxe.model.type.*;
 import com.intellij.plugins.haxe.runner.debugger.dap.ide.DapDebugProcess;
@@ -105,6 +104,7 @@ public class HaxeUnresolvedSymbolInspection extends LocalInspectionTool {
 
         // ignore unnamed (avoid incorrect annotation for function bind etc.)
         if(reference.textMatches("_")&& !(reference.getParent() instanceof HaxeReference)) return;
+        if (HaxeUncheckedNames.contains(reference)) return;
 
         LocalQuickFix[] localQuickFixes = createQuickfixesIfAvailable(reference);
 
@@ -132,14 +132,15 @@ public class HaxeUnresolvedSymbolInspection extends LocalInspectionTool {
             ));
           }
         }
-        if(isInsideMetadataToIgnore(nameIdentifier)) {
+        if (HaxeUncheckedNames.isMetadataText(nameIdentifier)) {
           return;
         }
+        boolean mayBeGenerated = HaxeUncheckedNames.mayBeGenerated(reference);
         result.add(manager.createProblemDescriptor(
           nameIdentifier,
           nameIdentifier,
-          getDisplayName(),
-          ProblemHighlightType.LIKE_UNKNOWN_SYMBOL,
+          mayBeGenerated ? getDisplayName() + HaxeBundle.message("haxe.semantic.macro.generated") : getDisplayName(),
+          mayBeGenerated ? ProblemHighlightType.WEAK_WARNING : ProblemHighlightType.LIKE_UNKNOWN_SYMBOL,
           isOnTheFly,
           localQuickFixes
         ));
@@ -147,15 +148,6 @@ public class HaxeUnresolvedSymbolInspection extends LocalInspectionTool {
     }.visitFile(file);
     return ArrayUtil.toObjectArray(result, ProblemDescriptor.class);
   }
-
-    private boolean isInsideMetadataToIgnore(PsiElement nameIdentifier) {
-      HaxeMetadataCompileTimeMeta meta = PsiTreeUtil.getParentOfType(nameIdentifier, HaxeMetadataCompileTimeMeta.class);
-      if(meta != null) {
-        // TODO: other meta types whose parameter lists hold unresolvable values
-        if(meta.isType(HaxeMetadataCompileTimeMeta.OP)) return true;
-      }
-      return false;
-    }
 
   private LocalQuickFix[] createQuickfixesIfAvailable(HaxeReferenceExpression reference) {
     List<LocalQuickFix> list = new ArrayList<>();
