@@ -583,7 +583,7 @@ private functionCommonBody ::= blockStatement ';'?
                              | whileStatement
                              | doWhileStatement
                              | switchStatement
-                             | expression ';'
+                             | expression <<semicolonUnlessPrecededByStatement>>
                              | ';'
 
 private lambdaBody ::= blockStatement
