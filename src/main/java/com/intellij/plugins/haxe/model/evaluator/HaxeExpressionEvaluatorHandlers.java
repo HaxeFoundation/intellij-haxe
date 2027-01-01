@@ -2153,7 +2153,8 @@ public class HaxeExpressionEvaluatorHandlers {
         context.addError(element, HaxeBundle.message("haxe.semantic.trying.to.change.an.immutable.value"));
       }
 
-      return rightResult;
+      boolean isOpen = rightResult.containsUnknownOrUnresolvedTypeParameters() && !leftResult.isUnknown();
+      return isOpen ? leftResult.tryUnwrapNullType() : rightResult;
     }
     return createUnknown(element);
   }

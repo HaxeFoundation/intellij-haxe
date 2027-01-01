@@ -872,6 +872,13 @@ public class HaxeSemanticAnnotatorTest extends HaxeSemanticAnnotatorTestBase {
     }
 
     @Test
+    @DisplayName("nested assignment of new")
+    public void testNestedAssignmentOfNew() throws Exception {
+      myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
+      doTestNoFixWithWarnings();
+    }
+
+    @Test
     @DisplayName("assign object literal")
     public void testAssignObjectLiteral() throws Exception {
       doTestNoFixWithWarnings();
