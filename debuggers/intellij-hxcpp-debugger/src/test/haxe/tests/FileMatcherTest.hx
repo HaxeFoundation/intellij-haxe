@@ -4,6 +4,7 @@ import ijhaxe.hxcpp.debug.breakpoints.FileMatcher;
 
 class FileMatcherTest {
 	public static function run(assert:Assert):Void {
+		comparesCompiledPaths(assert);
 		exactPathMatches(assert);
 		movedProjectStillMatchesBySuffix(assert);
 		theLongestSuffixWins(assert);
@@ -36,6 +37,13 @@ class FileMatcherTest {
 
 	static function mixedSeparatorsAndCaseAreTolerated(assert:Assert):Void {
 		assert.equals("Main.hx", make().resolve("c:\\BUILD\\src\\main.hx"), "backslashes and casing tolerated");
+	}
+
+	static function comparesCompiledPaths(assert:Assert):Void {
+		assert.isTrue(FileMatcher.sameFile("../src/pkg/Util.hx", "C:\\build\\src\\pkg\\Util.hx"), "a relative path is the file its folders end in");
+		assert.isTrue(FileMatcher.sameFile("C:/build/app/../src/Main.hx", "C:/build/src/Main.hx"), "a path is compared without its detours");
+		assert.isTrue(!FileMatcher.sameFile("C:/build/src/Main.hx", "C:/build/script/Main.hx"), "a different folder is a different file");
+		assert.isTrue(!FileMatcher.sameFile("", "C:/build/src/Main.hx"), "no path is no file");
 	}
 
 	static function noSharedSegmentReturnsNull(assert:Assert):Void {
