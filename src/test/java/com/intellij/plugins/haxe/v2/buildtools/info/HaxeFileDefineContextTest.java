@@ -72,10 +72,10 @@ public class HaxeFileDefineContextTest extends HaxeCodeInsightFixtureTestCase {
     --interp
     """;
   private static final String LIB_GATED_SOURCE = """
-    #if somelib
-    class LibMain { static var somelib = true; }
+    #if somelib_extra
+    class LibMain { static var extra = true; }
     #else
-    class LibMain { static var somelib = false; }
+    class LibMain { static var extra = false; }
     #end
     """;
 
@@ -208,14 +208,29 @@ public class HaxeFileDefineContextTest extends HaxeCodeInsightFixtureTestCase {
     HaxeActiveBuildFileStore.getInstance(getProject()).setActiveFile(lib.getPath());
     VirtualFile libMain = myFixture.addFileToProject("src/LibMain.hx", LIB_GATED_SOURCE).getVirtualFile();
     myFixture.openFileInEditor(libMain);
-    assertFalse(branchLive(psiFile(libMain), "somelib = true"), "no library defines before the first sync");
+    assertFalse(branchLive(psiFile(libMain), "extra = true"), "what a library itself defines is unknown before the first sync");
 
     String containerId = HaxeContainers.containerIdFor(getProject(), lib);
-    HaxeLibraryDefinesStore.getInstance(getProject()).replaceAll(Map.of(containerId, Map.of("somelib", Map.of("somelib", "1.0.0"))));
+    HaxeLibraryDefinesStore.getInstance(getProject()).replaceAll(Map.of(containerId, Map.of("somelib", Map.of("somelib", "1.0.0", "somelib-extra", "1"))));
     HaxeBuildEventListener.publisher(getProject()).librariesSynced();
 
-    awaitInvalidationOf("LibMain.hx", "the sync recorded somelib=1.0.0: LibMain must be re-lexed");
-    awaitBranchLive(libMain, "somelib = true", "the somelib branch is live after the re-lex");
+    awaitInvalidationOf("LibMain.hx", "the sync recorded somelib-extra: LibMain must be re-lexed");
+    awaitBranchLive(libMain, "extra = true", "the somelib_extra branch is live after the re-lex");
+    Map<String, String> defines = HaxeDefineContextService.getInstance(getProject()).definesFor(lib);
+    assertNotNull(defines);
+    assertEquals("1.0.0", defines.get("somelib"), "the synced version replaces the declared library's plain flag");
+  }
+
+  @Test
+  @DisplayName("a declared library defines its name before any sync")
+  public void testADeclaredLibraryDefinesItsNameBeforeAnySync() {
+    VirtualFile build = myFixture.addFileToProject("libs.hxml", "-cp src\n-lib some-lib\n-lib pinned:2.1.0\n--interp\n").getVirtualFile();
+
+    Map<String, String> defines = HaxeDefineContextService.getInstance(getProject()).definesFor(build);
+
+    assertNotNull(defines);
+    assertEquals("1", defines.get("some_lib"));
+    assertEquals("2.1.0", defines.get("pinned"));
   }
 
   @Test
