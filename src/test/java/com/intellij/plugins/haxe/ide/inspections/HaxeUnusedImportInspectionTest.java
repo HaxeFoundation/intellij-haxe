@@ -17,9 +17,14 @@
  */
 package com.intellij.plugins.haxe.ide.inspections;
 
+import com.intellij.codeInsight.daemon.impl.HighlightInfo;
+import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.plugins.haxe.HaxeLightFixtureTestCase;
 import com.intellij.plugins.haxe.v2.compiler.settings.HaxeCompilerSettings;
 
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -60,6 +65,28 @@ public class HaxeUnusedImportInspectionTest extends HaxeLightFixtureTestCase {
   @DisplayName("used alias typedef")
   public void testUsedAliasTypedef() {
     doTest("UsedAliasTypedef.hx");
+  }
+
+  @Test
+  @DisplayName("classes named only in an interpolated string")
+  public void testUsedInInterpolatedString() {
+    myFixture.addFileToProject("helper/One.hx", "package helper; class One { public static final NAME = 'one'; }");
+    myFixture.addFileToProject("helper/Two.hx", "package helper; class Two { public static final NAME = 'two'; }");
+    myFixture.enableInspections(new HaxeUnusedImportInspection());
+    myFixture.configureByText("Main.hx", """
+      import helper.One;
+      import helper.Two;
+
+      class Main {
+        static function main() {
+          trace('${One.NAME}');
+          trace("${Two.NAME}");
+        }
+      }
+      """);
+
+    List<String> unused = myFixture.doHighlighting(HighlightSeverity.WARNING).stream().map(HighlightInfo::getText).toList();
+    assertEquals(List.of("import helper.Two;"), unused);
   }
 
   @Test
