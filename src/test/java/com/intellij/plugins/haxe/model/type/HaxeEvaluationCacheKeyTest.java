@@ -132,8 +132,8 @@ public class HaxeEvaluationCacheKeyTest extends HaxeLightFixtureTestCase {
   }
 
   @Test
-  @DisplayName("resolver keys differ per binding and exclude the assign hint")
-  public void testResolverKeysDifferPerBindingAndExcludeTheAssignHint() {
+  @DisplayName("resolver keys differ per binding and per assign hint")
+  public void testResolverKeysDifferPerBindingAndPerAssignHint() {
     HaxeClass alpha = addClass("bindings/Alpha.hx", "package bindings;\nclass Alpha {}\n");
     HaxeClass beta = addClass("bindings/Beta.hx", "package bindings;\nclass Beta {}\n");
     HaxeClass box = addClass("bindings/Box.hx", "package bindings;\nclass Box<T> {}\n");
@@ -146,14 +146,11 @@ public class HaxeEvaluationCacheKeyTest extends HaxeLightFixtureTestCase {
     betaBound.add(boxParam, classType(beta).createHolder());
     assertNotEquals(alphaBound.toCacheString(), betaBound.toCacheString());
 
-    // the assign hint deliberately stays out of the key (see the
-    // toCacheString javadoc: the hint leaks into transitively-evaluated
-    // declarations, and keying on it changes which inferred type wins) -
-    // this pins the exclusion so folding it in is a conscious decision
     HaxeGenericResolver alphaBoundWithHint = new HaxeGenericResolver();
     alphaBoundWithHint.add(boxParam, classType(alpha).createHolder());
     alphaBoundWithHint.setAssignHint(classType(beta).createHolder());
-    assertEquals(alphaBound.toCacheString(), alphaBoundWithHint.toCacheString());
+    assertNotEquals(alphaBound.toCacheString(), alphaBoundWithHint.toCacheString());
+    assertEquals(alphaBound.toCacheString(), alphaBoundWithHint.withoutAssignHint().toCacheString());
 
     assertEquals("EMPTY", new HaxeGenericResolver().toCacheString());
   }

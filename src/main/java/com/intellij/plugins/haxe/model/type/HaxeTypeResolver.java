@@ -172,7 +172,7 @@ public class HaxeTypeResolver {
       if (typeTag == null && init != null) {
         PsiElement child = init.getExpression();
         if(child != null) {
-          initType = HaxeTypeResolver.getPsiElementType(child, resolver);
+          initType = HaxeTypeResolver.getPsiElementType(child, resolver == null ? null : resolver.withoutAssignHint());
         }
 
         if (resolver != null) {
