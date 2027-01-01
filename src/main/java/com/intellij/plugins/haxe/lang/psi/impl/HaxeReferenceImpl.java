@@ -1166,7 +1166,7 @@ abstract public class HaxeReferenceImpl extends HaxeStubBasedPsiElementBase<Haxe
 
   private boolean missingImport(String fqn) {
     PsiFile containingFile = this.getContainingFile();
-    Collection<HaxeImportStatement> imports = PsiTreeUtil.findChildrenOfType(containingFile, HaxeImportStatement.class);
+    Collection<HaxeImportStatement> imports = HaxeAddImportHelper.liveImports(containingFile);
 
     Set<String> membersFqn = convertExposedMembersToFqn(imports);
 

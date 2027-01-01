@@ -1103,7 +1103,7 @@ expression ::= assignExpression
 // content - chosen by the branch's tree context
 inactiveMemberList ::= classBodyPart* { extraRoot=true }
 inactiveStatementList ::= statementList? { extraRoot=true }
-inactiveModuleList ::= moduleBodyPart* { extraRoot=true }
+inactiveModuleList ::= (importStatement | usingStatement | moduleBodyPart)* { extraRoot=true }
 
 // normally this  expression would be private as it does not make much sense when traversing the psi tree
 // however grammarkit is not able to generate the parser correctly when using the  extra root / the Pratt algorithm
