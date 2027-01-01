@@ -3,12 +3,14 @@ package com.intellij.plugins.haxe.v2.buildtools.info;
 import com.intellij.execution.process.ProcessOutput;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.project.Project;
+import com.intellij.plugins.haxe.v2.buildsystem.HaxeBuildFileInfo.HaxeDefine;
 import com.intellij.plugins.haxe.v2.buildtools.HaxeBuildEventListener;
 import com.intellij.util.concurrency.AppExecutorUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -39,7 +41,7 @@ final class HaxeProjectInfoCache<V> {
   /** The callback of a caller that only follows the event; one shared instance, so a key registers it once. */
   static final Runnable NO_CALLBACK = () -> { };
 
-  record Key(@NotNull String filePath, @NotNull String targetFlag, @NotNull String haxelibPath) {
+  record Key(@NotNull String filePath, @NotNull String targetFlag, @NotNull String haxelibPath, @NotNull List<HaxeDefine> defines) {
   }
 
   /** One evaluation's result; {@code settled} = final for the file revision, never re-attempted. */

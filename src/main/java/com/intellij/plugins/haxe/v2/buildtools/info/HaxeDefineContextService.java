@@ -499,6 +499,10 @@ public final class HaxeDefineContextService implements Disposable, HaxeBuildSett
       String value = define.value() != null ? define.value() : FLAG_DEFINE_VALUE;
       defines.put(HaxeDefine.compilerName(define.name()), value);
     }
+    for (HaxeDefine define : HaxeBuildCommandDefines.of(project, file)) {
+      String value = define.value() != null ? define.value() : FLAG_DEFINE_VALUE;
+      defines.put(HaxeDefine.compilerName(define.name()), value);
+    }
     defines.putAll(libraryDefines(info, containerId));
     putCompilerIdentityDefines(defines, containerId);
     putHashlinkVersionDefine(defines, containerId);

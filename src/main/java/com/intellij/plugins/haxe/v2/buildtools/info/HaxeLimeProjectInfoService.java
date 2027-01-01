@@ -35,6 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -117,7 +118,7 @@ public final class HaxeLimeProjectInfoService implements Disposable {
     }
     String haxelibPath = HaxeToolPathResolver.resolveHaxelibExecutable(project, preferredSdkName);
     String haxePath = HaxeToolPathResolver.resolveHaxeExecutable(project, preferredSdkName);
-    Key key = new Key(buildFile.file().getPath(), targetFlag, haxelibPath);
+    Key key = new Key(buildFile.file().getPath(), targetFlag, haxelibPath, HaxeBuildCommandDefines.of(project, buildFile.file()));
     long stamp = buildFile.file().getModificationStamp();
 
     // read here: the executor thread must not touch the VirtualFile
@@ -219,13 +220,17 @@ public final class HaxeLimeProjectInfoService implements Disposable {
                                           @Nullable String workDirectory,
                                           @NotNull String haxePath) {
     // the tool derives the target's own defines from --target, as lime does
-    List<String> command = List.of(
+    List<String> command = new ArrayList<>(List.of(
       javaExecutable(),
       "-jar", parserJar.toString(),
       key.filePath(),
       "--target", key.targetFlag(),
       "--haxe", haxePath,
-      "--haxelib", key.haxelibPath());
+      "--haxelib", key.haxelibPath()));
+    for (HaxeDefine define : key.defines()) {
+      command.add("-D");
+      command.add(define.value() == null ? define.name() : define.name() + "=" + define.value());
+    }
     GeneralCommandLine commandLine = new GeneralCommandLine(command).withWorkDirectory(workDirectory);
 
     try {

@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -17,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @DisplayName("Build tools: project info cache")
 public class HaxeProjectInfoCacheTest extends HaxeCodeInsightFixtureTestCase {
-  private static final Key KEY = new Key("/project/project.xml", "html5", "haxelib");
+  private static final Key KEY = new Key("/project/project.xml", "html5", "haxelib", List.of());
   private static final long STAMP = 1;
 
   private HaxeProjectInfoCache<String> cache;
