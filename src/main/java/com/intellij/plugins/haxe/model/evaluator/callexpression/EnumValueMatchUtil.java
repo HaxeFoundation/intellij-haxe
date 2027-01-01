@@ -29,6 +29,7 @@ public class EnumValueMatchUtil {
         for (CallExpressionArgumentModel argument : context.arguments) {
             PsiElement argElement = argument.getPsiElement();
             if(argElement instanceof HaxeReferenceExpression referenceExpression) {
+                if(referenceExpression.textMatches("_") && context.arguments.size() == 1) continue;
                 PsiElement resolve = referenceExpression.resolve();
                 if(resolve instanceof HaxeEnumValueDeclarationField) {
                     continue; // OK
