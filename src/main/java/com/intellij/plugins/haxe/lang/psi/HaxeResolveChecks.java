@@ -42,6 +42,7 @@ import static com.intellij.plugins.haxe.lang.psi.impl.HaxeReferenceUtil.*;
 import static com.intellij.plugins.haxe.model.evaluator.HaxeCallExpressionEvaluatorCacheService.cachedHaxeCallExpressionEvaluation;
 import static com.intellij.plugins.haxe.model.evaluator.HaxeExpressionEvaluator.findObjectLiteralType;
 import static com.intellij.plugins.haxe.model.evaluator.HaxeExpressionEvaluatorHandlers.getArrayAccessTypeFromClass;
+import static com.intellij.plugins.haxe.model.evaluator.HaxeExpressionUsageUtil.isOpenTypeParameter;
 import static com.intellij.plugins.haxe.model.evaluator.callexpression.EnumValueMatchUtil.isInsidePatternMatcher;
 import static com.intellij.plugins.haxe.model.evaluator.callexpression.EnumValueMatchUtil.isPatternMatcher;
 import static com.intellij.plugins.haxe.model.evaluator.callexpression.HaxeCallExpressionUtil.createContextForConstructorCall;
@@ -2438,7 +2439,13 @@ public final class HaxeResolveChecks {
       // Add the global usings to the top of the list (so they're checked last).
       HaxeProjectModel projectModel = HaxeProjectModel.fromElement(reference);
       HaxeStdPackageModel stdPackageModel = (HaxeStdPackageModel)projectModel.getStdPackage();
-      final List<HaxeUsingModel> usingModels = new ArrayList<>(stdPackageModel.getGlobalUsings());
+      final List<HaxeUsingModel> usingModels = new ArrayList<>();
+      if (isOpenTypeParameter(classType, reference)) {
+        HaxeEvaluationTaint.taint();
+      }
+      else {
+        usingModels.addAll(stdPackageModel.getGlobalUsings());
+      }
 
       HaxeResolveUtil.walkDirectoryImports(fileModel, (importModel) -> {
         usingModels.addAll(importModel.getUsingModels());
@@ -2913,7 +2920,8 @@ public final class HaxeResolveChecks {
     HaxeFileModel fileModel = HaxeFileModel.fromElement(elementContext);
     if (fileModel != null) {
       HaxeStdPackageModel stdPackageModel = (HaxeStdPackageModel)HaxeProjectModel.fromElement(elementContext).getStdPackage();
-      final List<HaxeUsingModel> usingModels = new ArrayList<>(stdPackageModel.getGlobalUsings());
+      final List<HaxeUsingModel> usingModels = new ArrayList<>();
+      if (!isOpenTypeParameter(typeReference, reference)) usingModels.addAll(stdPackageModel.getGlobalUsings());
       usingModels.addAll(fileModel.getUsingModels());
 
       if(reference.getContainingFile() instanceof  HaxeFile haxeFile) {
