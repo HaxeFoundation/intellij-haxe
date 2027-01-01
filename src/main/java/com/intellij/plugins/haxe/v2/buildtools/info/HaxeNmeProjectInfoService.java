@@ -115,7 +115,7 @@ public final class HaxeNmeProjectInfoService implements Disposable {
       return null;
     }
     String haxelibPath = HaxeToolPathResolver.resolveHaxelibExecutable(project, preferredSdkName);
-    Key key = new Key(buildFile.file().getPath(), targetFlag, haxelibPath);
+    Key key = new Key(buildFile.file().getPath(), targetFlag, haxelibPath, List.of());
     long stamp = buildFile.file().getModificationStamp();
 
     // captured here - the executor thread must not touch the VirtualFile
