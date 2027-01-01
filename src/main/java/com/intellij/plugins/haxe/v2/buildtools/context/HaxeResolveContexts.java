@@ -164,6 +164,10 @@ public final class HaxeResolveContexts {
       .orElse(null);
   }
 
+  public boolean isClassPath(@NotNull VirtualFile directory) {
+    return ownerships().stream().anyMatch(ownership -> ownership.sourceDirectories().contains(directory.getPath()));
+  }
+
   /** Every build whose sources contain the file: the most specific first, tool-window order among equals. Call in a read action. */
   // TODO: multiverse: the provider's getContexts answers this
   @NotNull
