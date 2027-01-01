@@ -135,11 +135,12 @@ public class HaxeUnresolvedSymbolInspection extends LocalInspectionTool {
         if (HaxeUncheckedNames.isMetadataText(nameIdentifier)) {
           return;
         }
+        boolean mayBeGenerated = HaxeUncheckedNames.mayBeGenerated(reference);
         result.add(manager.createProblemDescriptor(
           nameIdentifier,
           nameIdentifier,
-          getDisplayName(),
-          ProblemHighlightType.LIKE_UNKNOWN_SYMBOL,
+          mayBeGenerated ? getDisplayName() + HaxeBundle.message("haxe.semantic.macro.generated") : getDisplayName(),
+          mayBeGenerated ? ProblemHighlightType.WEAK_WARNING : ProblemHighlightType.LIKE_UNKNOWN_SYMBOL,
           isOnTheFly,
           localQuickFixes
         ));

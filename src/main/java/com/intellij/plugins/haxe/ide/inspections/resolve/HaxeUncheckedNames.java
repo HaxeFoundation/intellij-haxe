@@ -1,6 +1,7 @@
 package com.intellij.plugins.haxe.ide.inspections.resolve;
 
 import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.plugins.haxe.ide.annotator.semantics.AnnotatorUtil;
 import com.intellij.plugins.haxe.lang.lexer.HaxeTokenTypes;
 import com.intellij.plugins.haxe.lang.psi.*;
 import com.intellij.plugins.haxe.metadata.psi.HaxeMeta;
@@ -19,6 +20,8 @@ import com.intellij.plugins.haxe.model.type.SpecificHaxeClassReference;
 import com.intellij.plugins.haxe.model.type.SpecificTypeReference;
 import com.intellij.plugins.haxe.util.HaxeResolveUtil;
 import com.intellij.plugins.haxe.util.UsefulPsiTreeUtil;
+import com.intellij.plugins.haxe.v2.compiler.settings.HaxeCompilerSettings;
+import com.intellij.plugins.haxe.v2.testing.HaxeTestFrameworks;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiDirectoryContainer;
 import com.intellij.psi.PsiElement;
@@ -61,7 +64,12 @@ final class HaxeUncheckedNames {
   }
 
   private static boolean hasUnknownParameters(@NotNull HaxeReferenceExpression function) {
-    return function.resolve() == null && !contains(function);
+    PsiElement target = function.resolve();
+    if (target == null) return !contains(function);
+    HaxeClass declaringClass = PsiTreeUtil.getParentOfType(target, HaxeClass.class);
+    return declaringClass != null
+           && AnnotatorUtil.hasMacroForCodeGeneration(declaringClass.getModel())
+           && HaxeExpressionEvaluator.evaluate(function, null).result.isDynamic();
   }
 
   static boolean isMetadataText(@NotNull PsiElement element) {
@@ -87,6 +95,42 @@ final class HaxeUncheckedNames {
            && Pattern.compile("\\b(?:function|class|abstract|interface|enum|typedef)\\s+" + Pattern.quote(name) + "\\b").matcher(file.getText()).find();
   }
 
+  static boolean mayBeGenerated(@NotNull HaxeReferenceExpression reference) {
+    if (HaxeCompilerSettings.getInstance(reference.getProject()).isCompilerIdeFeaturesEnabled()) return false;
+    HaxeExpression receiver = receiverOf(reference);
+    HaxeClass target = receiver == null ? classWithImplicitMember(reference) : classOf(receiver);
+    return target != null
+           && (AnnotatorUtil.hasMacroForCodeGeneration(target.getModel()) || AnnotatorUtil.inheritsFromMacroBuiltClass(target.getModel()));
+  }
+
+  @Nullable
+  private static HaxeClass classOf(@NotNull HaxeExpression receiver) {
+    ResultHolder type = HaxeExpressionEvaluator.evaluate(receiver, null).result;
+    SpecificHaxeClassReference classType = type == null ? null : type.getClassType();
+    HaxeResolveResult resolved = receiver instanceof HaxeReferenceExpression reference ? reference.resolveHaxeClass() : null;
+    if (resolved != null && resolved.getHaxeClass() != null && (classType == null || !classType.isNullType())) {
+      return behindConstraint(resolved.getHaxeClass());
+    }
+    if (classType == null || !(classType.fullyResolveTypeDefAndUnwrapNullTypeReference() instanceof SpecificHaxeClassReference named)) return null;
+    return behindConstraint(named.getHaxeClass());
+  }
+
+  @Nullable
+  private static HaxeClass behindConstraint(@Nullable HaxeClass type) {
+    if (type == null || !(type.getModel() instanceof HaxeGenericParamModel typeParameter)) return type;
+    return constraintOf(typeParameter) instanceof SpecificHaxeClassReference constraint ? constraint.getHaxeClass() : type;
+  }
+
+  @Nullable
+  private static HaxeClass classWithImplicitMember(@NotNull HaxeReferenceExpression reference) {
+    if (PsiTreeUtil.getParentOfType(reference, HaxeType.class, HaxeMetadataCompileTimeMeta.class) != null) return null;
+    HaxeClass enclosing = PsiTreeUtil.getParentOfType(reference, HaxeClass.class);
+    while (enclosing instanceof HaxeObjectLiteral) {
+      enclosing = PsiTreeUtil.getParentOfType(enclosing, HaxeClass.class);
+    }
+    return enclosing == null || HaxeTestFrameworks.isTestClass(enclosing) ? null : enclosing;
+  }
+
   private static boolean isInUntypedCode(@NotNull PsiElement element) {
     for (PsiElement current = element; current != null && !(current instanceof PsiFile); current = current.getParent()) {
       PsiElement previous = UsefulPsiTreeUtil.getPrevSiblingSkipWhiteSpacesAndComments(current);
@@ -105,7 +149,7 @@ final class HaxeUncheckedNames {
     HaxeExpression named = receiver instanceof HaxeCallExpression call ? call.getExpression() : receiver;
     if (named instanceof HaxeReferenceExpression namedReference) {
       PsiElement target = namedReference.resolve();
-      if (target == null) return contains(namedReference);
+      if (target == null) return contains(namedReference) || mayBeGenerated(namedReference);
       if (named == receiver && isTypeOrPackage(target)) return false;
     }
     ResultHolder result = HaxeExpressionEvaluator.evaluate(receiver, null).result;

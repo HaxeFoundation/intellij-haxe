@@ -101,7 +101,7 @@ public class AnnotatorUtil {
    * implements, at any distance.
    */
   public static boolean hasMacroForCodeGeneration(@NotNull HaxeClassModel clazz) {
-    if (clazz.hasCompileTimeMeta(HaxeMeta.BUILD)) return true;
+    if (clazz.hasCompileTimeMeta(HaxeMeta.BUILD) || clazz.hasCompileTimeMeta(HaxeMeta.GENERIC_BUILD)) return true;
     List<HaxeClassModel> superTypes = superTypesOf(clazz);
     for (int i = 0; i < superTypes.size(); i++) {
       HaxeClassModel model = superTypes.get(i);
