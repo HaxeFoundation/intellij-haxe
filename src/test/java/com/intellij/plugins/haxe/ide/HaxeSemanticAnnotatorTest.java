@@ -1305,6 +1305,13 @@ public class HaxeSemanticAnnotatorTest extends HaxeSemanticAnnotatorTestBase {
     }
 
     @Test
+    @DisplayName("lambda parameter types")
+    public void testLambdaParameterTypes() throws Exception {
+      myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
+      doTestNoFixWithWarnings();
+    }
+
+    @Test
     @DisplayName("no error on function unification")
     public void testNoErrorOnFunctionUnification() throws Exception {
       doTestNoFixWithWarnings();
