@@ -1007,6 +1007,13 @@ public class HaxeSemanticAnnotatorTest extends HaxeSemanticAnnotatorTestBase {
     }
 
     @Test
+    @DisplayName("unknown type used twice")
+    public void testUnknownTypeUsedTwice() throws Exception {
+      myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
+      doTestNoFixWithWarnings();
+    }
+
+    @Test
     @DisplayName("assign enum value")
     public void testAssignEnumValue() throws Exception {
       doTestNoFixWithWarnings();

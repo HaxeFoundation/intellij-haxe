@@ -153,6 +153,11 @@ public class HaxeAssignEvaluation {
       HaxeClassModel toModel = toClassReference.getHaxeClassModel();
       HaxeClassModel fromModel = fromClassReference.getHaxeClassModel();
 
+      boolean bothUnresolved = toModel == null && fromModel == null && !to.isTypeParameter() && !from.isTypeParameter();
+      if (bothUnresolved && Objects.equals(toClassReference.getClassName(), fromClassReference.getClassName())) {
+        complete(true, "same unresolved type");
+        return;
+      }
       if (toModel == null) {
         this.explanations.addMissingModel(toClassReference.getClassName());
         if(!toClassReference.isReification()) {
