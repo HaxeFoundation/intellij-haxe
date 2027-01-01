@@ -4,6 +4,7 @@ import com.intellij.codeInsight.daemon.impl.HighlightInfo;
 import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.plugins.haxe.HaxeCodeInsightFixtureTestCase;
 import com.intellij.plugins.haxe.ide.HaxeInspectionTestTools;
+import com.intellij.plugins.haxe.ide.inspections.resolve.HaxeUnresolvedSymbolInspection;
 import com.intellij.plugins.haxe.v2.buildtools.context.HaxeGlobalBuildMacros.Target;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -75,6 +76,17 @@ public class HaxeGlobalBuildMacrosTest extends HaxeCodeInsightFixtureTestCase {
   }
 
   @Test
+  @DisplayName("a class the build runs as a macro may use what only macros see")
+  public void testAClassTheBuildRunsAsAMacro() {
+    myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
+    myFixture.addFileToProject("Gaps.hx", "class Gaps { #if macro public static function register():Void {} #end }");
+    myFixture.addFileToProject("build.hxml", BUILD + "--macro init.Setup.run()\n");
+    String source = "package init; class %s { public static function run():Void { Gaps.register(); } }";
+    assertEquals(List.of("Unresolved symbol (compile-time macros used)"), problemsWith("init/Setup.hx", source.formatted("Setup")));
+    assertEquals(List.of("Unresolved symbol"), problemsWith("init/Other.hx", source.formatted("Other")));
+  }
+
+  @Test
   @DisplayName("the calls that add a build macro name their targets")
   public void testTheCallsThatAddABuildMacroNameTheirTargets() {
     assertEquals(List.of(new Target("a.b", true)), HaxeGlobalBuildMacros.targetsOf("addGlobalMetadata('a.b', '@:build(M.build())')"));
@@ -97,6 +109,14 @@ public class HaxeGlobalBuildMacrosTest extends HaxeCodeInsightFixtureTestCase {
     Target flat = new Target("a.b", false);
     assertTrue(flat.covers("a.b.C") && !flat.covers("a.b.c.D"));
     assertTrue(new Target("", true).covers("a.C") && new Target("a.C", false).covers("a.C"));
+  }
+
+  private List<String> problemsWith(String path, String source) {
+    myFixture.configureFromExistingVirtualFile(myFixture.addFileToProject(path, source).getVirtualFile());
+    return myFixture.doHighlighting().stream()
+      .map(HighlightInfo::getDescription)
+      .filter(description -> description != null && description.startsWith("Unresolved symbol"))
+      .toList();
   }
 
   private List<String> errorsIn(String source) {

@@ -20,6 +20,7 @@ import com.intellij.plugins.haxe.model.type.SpecificHaxeClassReference;
 import com.intellij.plugins.haxe.model.type.SpecificTypeReference;
 import com.intellij.plugins.haxe.util.HaxeResolveUtil;
 import com.intellij.plugins.haxe.util.UsefulPsiTreeUtil;
+import com.intellij.plugins.haxe.v2.buildtools.context.HaxeGlobalBuildMacros;
 import com.intellij.plugins.haxe.v2.compiler.settings.HaxeCompilerSettings;
 import com.intellij.plugins.haxe.v2.testing.HaxeTestFrameworks;
 import com.intellij.psi.PsiDirectory;
@@ -97,6 +98,8 @@ final class HaxeUncheckedNames {
 
   static boolean mayBeGenerated(@NotNull HaxeReferenceExpression reference) {
     if (HaxeCompilerSettings.getInstance(reference.getProject()).isCompilerIdeFeaturesEnabled()) return false;
+    HaxeClass enclosing = PsiTreeUtil.getParentOfType(reference, HaxeClass.class);
+    if (enclosing != null && HaxeGlobalBuildMacros.isRunByBuild(enclosing)) return true;
     HaxeExpression receiver = receiverOf(reference);
     HaxeClass target = receiver == null ? classWithImplicitMember(reference) : classOf(receiver);
     return target != null

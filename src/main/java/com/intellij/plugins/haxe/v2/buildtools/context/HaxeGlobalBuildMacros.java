@@ -2,6 +2,7 @@ package com.intellij.plugins.haxe.v2.buildtools.context;
 
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.plugins.haxe.lang.psi.HaxeClass;
 import com.intellij.plugins.haxe.lang.psi.HaxeFile;
 import com.intellij.plugins.haxe.v2.buildtools.HaxeBuildInputs;
@@ -49,6 +50,16 @@ public final class HaxeGlobalBuildMacros {
     if (targets.isEmpty()) return false;
     String qualifiedName = haxeClass.getQualifiedName();
     return qualifiedName != null && targets.stream().anyMatch(target -> target.covers(qualifiedName));
+  }
+
+  public static boolean isRunByBuild(@NotNull HaxeClass haxeClass) {
+    String qualifiedName = haxeClass.getQualifiedName();
+    return qualifiedName != null && macros(haxeClass.getProject()).stream().anyMatch(macro -> isCallOnClass(macro, qualifiedName));
+  }
+
+  private static boolean isCallOnClass(@NotNull String macro, @NotNull String qualifiedName) {
+    int arguments = macro.indexOf('(');
+    return arguments > 0 && StringUtil.getPackageName(macro.substring(0, arguments).trim()).equals(qualifiedName);
   }
 
   @NotNull
