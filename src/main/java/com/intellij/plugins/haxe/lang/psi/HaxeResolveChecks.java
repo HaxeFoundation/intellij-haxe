@@ -207,6 +207,7 @@ public final class HaxeResolveChecks {
     if (reference instanceof HaxeReferenceExpression referenceExpression) {
       PsiElement parent = reference.getParent();
       if (parent == null) return null;
+      if (HaxeResolveUtil.getLeftReference(referenceExpression) != null) return null;
       ResultHolder expectedType = findParentAssignType(referenceExpression);
       if (expectedType != null) {
         if (expectedType.getClassType() != null) {
@@ -299,6 +300,10 @@ public final class HaxeResolveChecks {
     return HaxeExpectedType.returnType(findParentAssignType(functionLiteral, isValueExpression));
   }
 
+  private static int parameterPosition(@NotNull HaxeCallExpression call, int argumentIndex) {
+    return call.resolveIsStaticExtension() ? argumentIndex + 1 : argumentIndex;
+  }
+
   private static ResultHolder findParentAssignType(@NotNull PsiElement reference, boolean isValueExpression) {
     PsiElement parent = reference.getParent();
     if (parent == null) return null;
@@ -348,7 +353,7 @@ public final class HaxeResolveChecks {
 
               HaxeCallExpressionEvaluation evaluate = cachedHaxeCallExpressionEvaluation(method, callExpression);
               if(evaluate != null){
-                ResultHolder parameterType = evaluate.getParameterType(index);
+                ResultHolder parameterType = evaluate.getParameterType(parameterPosition(callExpression, index));
                 if(parameterType != null) return parameterType;
               }
 
@@ -418,7 +423,7 @@ public final class HaxeResolveChecks {
           if (evaluation != null) {
             Integer paramIndex = evaluation.getArgumentToParameterMapping().get(index);
             if (paramIndex != null) {
-              return evaluation.getParameterType(index);
+              return evaluation.getParameterType(paramIndex);
             }
           }
         }
@@ -438,11 +443,12 @@ public final class HaxeResolveChecks {
             if(index>-1) {
               HaxeCallExpressionEvaluation evaluate = cachedHaxeCallExpressionEvaluation(method, callExpression);
               if (evaluate != null && evaluate.isValid() && evaluate.isCompleted()) {
-                return evaluate.getParameterType(index);
+                return evaluate.getParameterType(parameterPosition(callExpression, index));
               }
             }
           }
         }
+        return null;
       }
     }
 
@@ -670,6 +676,26 @@ public final class HaxeResolveChecks {
 
     }
     return null;
+  }
+
+  static List<? extends PsiElement> checkExpectedEnum(HaxeReference reference) {
+    if (!(reference instanceof HaxeReferenceExpression) || HaxeResolveUtil.getLeftReference(reference) != null) return null;
+    PsiElement value = reference.getParent() instanceof HaxeCallExpression call && call.getExpression() == reference ? call : reference;
+    ResultHolder expected = HaxeExpectedType.of(value);
+    return expected == null ? null : findEnumMember(reference, enumBehind(expected));
+  }
+
+  private static SpecificTypeReference enumBehind(@NotNull ResultHolder type) {
+    if (type.getEnumValueType() != null) return type.getEnumValueType().getEnumClass();
+    if (type.getClassType() != null
+        && type.getClassType().fullyResolveTypeDefAndUnwrapNullTypeReference() instanceof SpecificHaxeClassReference reference
+        && reference.getHaxeClassModel() instanceof HaxeAbstractClassModel wrapper
+        && !wrapper.isEnum()
+        && wrapper.getMethodsSelf(null).stream().noneMatch(HaxeMethodModel::isImplicitCastFrom)) {
+      List<SpecificTypeReference> sources = wrapper.getDirectCastFromTypes(reference.getGenericResolver());
+      if (sources.size() == 1) return sources.getFirst();
+    }
+    return type.getType();
   }
 
   // checks if we are attempting to  assign an enum type, this makes sure we chose the enum value and not competing class names
@@ -998,17 +1024,25 @@ public final class HaxeResolveChecks {
     return -1;
   }
 
+  private static boolean isEnumValue(@NotNull HaxeNamedComponent member) {
+    return member instanceof HaxeEnumValueDeclaration || member instanceof HaxePsiField && !member.isStatic();
+  }
+
   @Nullable
-  private static List<HaxeComponentName> findEnumMember(HaxeReference reference, SpecificTypeReference typeReference) {
+  private static List<HaxeComponentName> findEnumMember(HaxeReference reference, SpecificTypeReference type) {
+      SpecificTypeReference typeReference = type instanceof SpecificHaxeClassReference wrapped && (wrapped.isNullType() || wrapped.isTypeDef())
+                                            ? wrapped.fullyResolveTypeDefAndUnwrapNullTypeReference()
+                                            : type;
       if (typeReference instanceof  SpecificHaxeClassReference classReference) {
         HaxeClassModel classModel = classReference.getHaxeClassModel();
         if (classModel != null && classModel.isEnum()) {
           HaxeClass haxeClass = classReference.getHaxeClass();
           if (haxeClass != null) {
-            List<HaxeNamedComponent> members = haxeClass.findHaxeMemberByName(reference.getText(), null);
-            if (!members.isEmpty()) {
-              HaxeNamedComponent name = members.getFirst();
-              HaxeComponentName componentName = name.getComponentName();
+            Optional<HaxeNamedComponent> value = haxeClass.findHaxeMemberByName(reference.getText(), null).stream()
+              .filter(HaxeResolveChecks::isEnumValue)
+              .findFirst();
+            if (value.isPresent()) {
+              HaxeComponentName componentName = value.get().getComponentName();
               if (componentName != null) {
                 LogResolution(reference, "via enum member name.");
                 return List.of(componentName);
