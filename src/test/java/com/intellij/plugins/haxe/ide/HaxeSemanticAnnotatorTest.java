@@ -207,6 +207,13 @@ public class HaxeSemanticAnnotatorTest extends HaxeSemanticAnnotatorTestBase {
   }
 
   @Test
+  @DisplayName("parenthesized nullable")
+  public void testParenthesizedNullable() throws Exception {
+    myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
+    doTestNoFixWithWarnings();
+  }
+
+  @Test
   @DisplayName("macro semantics")
   public void testMacroSemantics() throws Throwable {
     myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);

@@ -61,7 +61,7 @@ public class HaxeParenthesizedExpressionReferenceImpl extends HaxeReferenceImpl 
       HaxeExpressionEvaluator.evaluate(expression, new HaxeExpressionEvaluatorContext(expression),
                                        HaxeGenericResolverUtil.generateResolverFromScopeParents(expression));
 
-    ResultHolder result = context.result;
+    ResultHolder result = context.result.tryUnwrapNullType();
     SpecificHaxeClassReference specificReference = result.getClassType();
     if (null != specificReference) {
       HaxeClass clazz = specificReference.getHaxeClass();
