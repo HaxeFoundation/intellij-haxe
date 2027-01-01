@@ -266,7 +266,7 @@ public abstract class HaxeMethodPsiMixinImpl extends HaxeStubBasedNamedComponent
 
   @Override
   public boolean hasTypeParameters() {
-    return PsiImplUtil.hasTypeParameters(this);
+    return getGenericParam() != null;
   }
 
   @NotNull

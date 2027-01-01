@@ -707,12 +707,13 @@ public class HaxeTypeResolver {
       HaxeNamedComponent contributor = HaxeResolveUtil.findTypeParameterContributor(anonymousType);
       if (null != contributor ) {
         HaxeClassModel contributorModel = HaxeClassModel.fromElement(contributor);
-        if (contributorModel != null && contributorModel.hasGenericParams()) {
+        boolean isGenericMethod = contributor instanceof HaxeMethod method && method.hasTypeParameters();
+        if (isGenericMethod || contributorModel != null && contributorModel.hasGenericParams()) {
           HaxeGenericResolver localResolver = new HaxeGenericResolver();
           // attempt at avoiding recursion issues
           // for "function X<T:{}>();" contributor would be function X and T would be the anonymous type
           // if we try to copy generics from X to T we need collect generics and end up trying to resolve T again
-          if(!isChildOf(anonymousType, contributor)) {
+          if(contributorModel != null && !isChildOf(anonymousType, contributor)) {
             HaxeGenericResolver resolver = contributorModel.getGenericResolver(parentResolver);
             localResolver.addAll(resolver);
           }
