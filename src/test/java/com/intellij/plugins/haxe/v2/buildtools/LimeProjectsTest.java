@@ -4,6 +4,9 @@ import com.intellij.execution.configurations.GeneralCommandLine;
 import com.intellij.openapi.util.SystemInfo;
 import com.intellij.plugins.haxe.config.HaxeTarget;
 import com.intellij.plugins.haxe.config.LimeTarget;
+import com.intellij.plugins.haxe.v2.buildsystem.HaxeBuildFileInfo;
+import com.intellij.plugins.haxe.v2.buildsystem.HaxeBuildFileInfo.HaxeDefine;
+import com.intellij.plugins.haxe.v2.buildsystem.HaxeBuildFileInfo.HaxeLibDependency;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -26,6 +29,36 @@ public class LimeProjectsTest {
     case "mac" -> "bin/macos/bin/MyApplication.app/Contents/MacOS/MyApplication";
     default -> "bin/linux/bin/MyApplication";
   };
+  private static final List<String> HOST_DEFINES = HOST_PLATFORM.equals("mac")
+                                                   ? List.of("mac", "macos", "desktop", "native")
+                                                   : List.of(HOST_PLATFORM, "desktop", "native");
+
+  static final List<Arguments> UNEVALUATED_TARGETS = List.of(
+    arguments("windows", List.of("windows", "desktop", "native")),
+    arguments("android", List.of("android", "mobile", "native")),
+    arguments("html5", List.of("html5", "web")),
+    arguments("hl", HOST_DEFINES),
+    arguments("cppia", HOST_DEFINES),
+    arguments("flash", List.of("web")),
+    arguments("air", List.of("air", "desktop")));
+
+  @ParameterizedTest(name = "{0}")
+  @FieldSource("UNEVALUATED_TARGETS")
+  @DisplayName("an unevaluated project has what every build of its target has")
+  public void anUnevaluatedProjectHasWhatEveryBuildOfItsTargetHas(String targetFlag, List<String> platformDefines) {
+    HaxeDefine declared = new HaxeDefine("declared", "1");
+    List<HaxeLibDependency> libraries = List.of(new HaxeLibDependency("OpenFL", null));
+    HaxeBuildFileInfo openfl = new HaxeBuildFileInfo(null, null, List.of(declared), libraries, List.of("src"));
+
+    HaxeBuildFileInfo openflBuild = LimeProjects.unevaluatedInfo(openfl, targetFlag);
+
+    assertEquals(LimeProjects.targetFor(targetFlag), openflBuild.target());
+    List<String> names = openflBuild.defines().stream().map(HaxeDefine::name).toList();
+    assertEquals(platformDefines, names.subList(0, names.size() - 2));
+    assertEquals(List.of("lime", "declared"), names.subList(names.size() - 2, names.size()));
+    assertEquals(openfl.libraries(), openflBuild.libraries());
+    assertEquals(openfl.classpaths(), openflBuild.classpaths());
+  }
   private static final String HOST_TARGET_DIRECTORY = HOST_PLATFORM.equals("mac") ? "macos" : HOST_PLATFORM;
 
   /** Every target the settings offer compiles through the haxe target its enum names; Electron, a JavaScript target, is also checked by name. */
