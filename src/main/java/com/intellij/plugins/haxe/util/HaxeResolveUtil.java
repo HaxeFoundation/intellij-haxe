@@ -62,6 +62,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jspecify.annotations.NonNull;
 
 import java.util.*;
+import java.util.stream.Stream;
 
 import static com.intellij.plugins.haxe.lang.psi.impl.HaxeReferenceUtil.canBeQname;
 import static com.intellij.plugins.haxe.model.evaluator.HaxeExpressionEvaluator.evaluate;
@@ -174,12 +175,12 @@ public class HaxeResolveUtil {
     }
     final PsiManager psiManager = context.getManager();
     final GlobalSearchScope scope = getScopeForElement(context);
-    return findClassByQName(qName, psiManager, scope);
+    return findClassByQName(qName, psiManager, scope, context);
   }
   @Nullable
   public static PsiElement findClassOrMemberByQName(final @Nullable String qName, final @Nullable PsiElement context) {
-    if (context == null) return null;
-    return findClassOrMemberByQName(qName, context.getProject());
+    if (context == null || qName == null) return null;
+    return findClassOrMemberByQName(qName, context.getManager(), GlobalSearchScope.allScope(context.getProject()), context);
   }
   @Nullable
   public static PsiElement findClassOrMemberByQName(final @Nullable String qName, Project project) {
@@ -206,14 +207,14 @@ public class HaxeResolveUtil {
    * root walk that answers while indexing.
    */
   @Nullable
-  private static HaxeClass selectVisibleCandidate(@NotNull String qName, @NotNull List<HaxeClass> candidates) {
+  private static HaxeClass selectVisibleCandidate(@NotNull String qName, @NotNull List<HaxeClass> candidates, @Nullable PsiElement context) {
     if (candidates.size() == 1) return candidates.getFirst();
 
     HaxeClass stdType = null;
     HaxeClass activeVariantMain = null;
     HaxeClass plainMain = null;
 
-    List<HaxeClass> ordered = inClasspathOrder(candidates);
+    List<HaxeClass> ordered = inClasspathOrder(candidates, context);
 
     for (HaxeClass candidate : ordered) {
       String moduleFileName = moduleFileNameOf(candidate);
@@ -256,9 +257,13 @@ public class HaxeResolveUtil {
    * type, sorts after the others and keeps its original relative order.
    */
   @NotNull
-  private static List<HaxeClass> inClasspathOrder(@NotNull List<HaxeClass> candidates) {
-    List<VirtualFile> classpaths = HaxeProjectModel.fromProject(candidates.getFirst().getProject()).getRoots().stream()
+  private static <T extends PsiElement> List<T> inClasspathOrder(@NotNull List<T> candidates, @Nullable PsiElement context) {
+    if (candidates.size() < 2) return candidates;
+    List<HaxeSourceRootModel> contextRoots = context == null ? List.of() : HaxeProjectModel.fromElement(context).getRoots();
+    List<HaxeSourceRootModel> projectRoots = HaxeProjectModel.fromProject(candidates.getFirst().getProject()).getRoots();
+    List<VirtualFile> classpaths = Stream.concat(contextRoots.stream(), projectRoots.stream())
       .map(root -> root.root)
+      .distinct()
       .toList();
     return candidates.stream()
       .sorted(Comparator.comparingInt(candidate -> classpathPosition(classpaths, candidate)))
@@ -275,7 +280,7 @@ public class HaxeResolveUtil {
    * relative to {@code lib}. The innermost classpath is therefore the one the
    * file belongs to, and its position is the one that counts.
    */
-  private static int classpathPosition(@NotNull List<VirtualFile> classpaths, @NotNull HaxeClass candidate) {
+  private static int classpathPosition(@NotNull List<VirtualFile> classpaths, @NotNull PsiElement candidate) {
     PsiFile file = candidate.getContainingFile();
     if (file == null) return Integer.MAX_VALUE;
     VirtualFile virtualFile = file.getViewProvider().getVirtualFile();
@@ -323,11 +328,16 @@ public class HaxeResolveUtil {
 
   @Nullable
   public static HaxeClass findClassByQName(String qName, PsiManager psiManager, GlobalSearchScope scope) {
+    return findClassByQName(qName, psiManager, scope, null);
+  }
+
+  @Nullable
+  private static HaxeClass findClassByQName(String qName, PsiManager psiManager, GlobalSearchScope scope, @Nullable PsiElement context) {
     // avoid using indexes while indexing
     if (!DumbService.isDumb(scope.getProject())) {
       List<HaxeClass> results = HaxeFullyQualifiedClassNameUnifiedIndex.getByFqn(qName, psiManager.getProject(), scope);
       if (!results.isEmpty()) {
-        return selectVisibleCandidate(qName, results);
+        return selectVisibleCandidate(qName, results, context);
       }
     }
 
@@ -348,6 +358,11 @@ public class HaxeResolveUtil {
   }
   @Nullable
   public static PsiElement findClassOrMemberByQName(String qName, PsiManager psiManager, GlobalSearchScope scope) {
+    return findClassOrMemberByQName(qName, psiManager, scope, null);
+  }
+
+  @Nullable
+  private static PsiElement findClassOrMemberByQName(String qName, PsiManager psiManager, GlobalSearchScope scope, @Nullable PsiElement context) {
     final FullyQualifiedInfo qualifiedInfo = new FullyQualifiedInfo(qName);
 
     // avoid using indexes while indexing
@@ -355,12 +370,12 @@ public class HaxeResolveUtil {
       if (!qualifiedInfo.hasMemberName()) {
         List<HaxeClass> classList = HaxeFullyQualifiedClassNameUnifiedIndex.getByFqn(qName, psiManager.getProject(), scope);
         if (!classList.isEmpty()) {
-          return selectVisibleCandidate(qName, classList);
+          return selectVisibleCandidate(qName, classList, context);
         }
       } else {
         List<PsiElement> memberList = HaxeFullyQualifiedMemberNameUnifiedIndex.getByFqn(qName, psiManager.getProject(), scope);
         if (!memberList.isEmpty()) {
-          return memberList.getFirst();
+          return inClasspathOrder(memberList, context).getFirst();
         }
       }
     }
@@ -1421,6 +1436,9 @@ public class HaxeResolveUtil {
 
   @Nullable
   public static PsiElement searchInSamePackage(@NotNull HaxeFileModel file, @NotNull String name, boolean checkForEnumValues, boolean expectedEnumIsConstructor) {
+    final HaxeClass sibling = findModuleClassInPackageOf(file, name);
+    if (sibling != null) return sibling;
+
     final HaxePackageModel packageModel = file.getPackageModel();
     if (packageModel != null) {
       List<HaxeModel> exposedMembers = packageModel.getModulesMainClass();
@@ -1453,6 +1471,14 @@ public class HaxeResolveUtil {
       }
     }
     return null;
+  }
+
+  @Nullable
+  private static HaxeClass findModuleClassInPackageOf(@NotNull HaxeFileModel file, @NotNull String name) {
+    String packageName = file.getPackageName();
+    HaxeFileModel module = HaxeProjectModel.fromElement(file.getFile()).findModule(packageName == null ? "" : packageName, name);
+    HaxeClassModel mainClass = module == null ? null : module.getMainClassModel();
+    return mainClass == null || !name.equals(mainClass.getName()) ? null : mainClass.haxeClass;
   }
 
   private static @Nullable HaxeModel tryResolveTypeDefClass(HaxeClassModel classModel) {

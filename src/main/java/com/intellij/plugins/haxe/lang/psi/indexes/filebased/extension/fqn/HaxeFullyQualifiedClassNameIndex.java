@@ -17,8 +17,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
-import static com.intellij.plugins.haxe.lang.psi.indexes.filebased.extension.fqn.HaxeFqnIndexUtil.resolveModule;
+import static com.intellij.plugins.haxe.lang.psi.indexes.filebased.extension.fqn.HaxeFqnIndexUtil.infosOf;
+import static com.intellij.plugins.haxe.lang.psi.indexes.filebased.extension.fqn.HaxeFqnIndexUtil.resolveModules;
 
 public class HaxeFullyQualifiedClassNameIndex extends HaxeComponentBaseIndex {
 
@@ -54,18 +56,16 @@ public class HaxeFullyQualifiedClassNameIndex extends HaxeComponentBaseIndex {
 
     public static Collection<HaxeClass> getByFqn(@NotNull String name, @NotNull Project project, @Nullable GlobalSearchScope scope) {
 
+        Set<FullyQualifiedInfo> infos = infosOf(INDEX, name, scope);
+        if (infos.isEmpty()) return List.of();
+
         List<HaxeClass> results = new ArrayList<>();
-        List<HaxeComponentIndexData> values = FileBasedIndex.getInstance().getValues(INDEX, name, scope);
-
-        for (HaxeComponentIndexData value : values) {
-            FullyQualifiedInfo fqn = value.getFqn();
-            HaxeModuleModel moduleModel = resolveModule(INDEX, name, project, scope);
-
-            if (moduleModel == null) continue;
-
-            HaxeClassModel aClass = moduleModel.getClass(fqn.className);
-            if (aClass != null) {
-                results.add(aClass.haxeClass);
+        for (HaxeModuleModel moduleModel : resolveModules(INDEX, name, project, scope)) {
+            for (FullyQualifiedInfo fqn : infos) {
+                HaxeClassModel aClass = moduleModel.getClass(fqn.className);
+                if (aClass != null) {
+                    results.add(aClass.haxeClass);
+                }
             }
         }
         return results;
