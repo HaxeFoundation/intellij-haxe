@@ -278,6 +278,27 @@ public final class HaxeResolveChecks {
     return findParentAssignType(reference, false);
   }
 
+  private static boolean isOwnValue(@NotNull PsiElement element, @NotNull PsiElement parent) {
+    return switch (parent) {
+      case HaxeReferenceExpression ignored -> true;
+      case HaxeIterable ignored -> true;
+      case HaxeGuard ignored -> true;
+      case HaxeArrayAccessExpression ignored -> true;
+      case HaxeCompareExpression ignored -> true;
+      case HaxeLogicAndExpression ignored -> true;
+      case HaxeLogicOrExpression ignored -> true;
+      case HaxeTernaryExpression ternary -> ternary.getExpressionList().indexOf(element) == 0;
+      case HaxeSwitchStatement ignored -> element instanceof HaxeExpression;
+      default -> false;
+    };
+  }
+
+  private static @Nullable ResultHolder findExpectedReturnType(@NotNull HaxeFunctionLiteral functionLiteral, boolean isValueExpression) {
+    HaxeTypeTag typeTag = functionLiteral.getTypeTag();
+    if (typeTag != null) return HaxeTypeResolver.getTypeFromTypeTag(typeTag, functionLiteral);
+    return HaxeExpectedType.returnType(findParentAssignType(functionLiteral, isValueExpression));
+  }
+
   private static ResultHolder findParentAssignType(@NotNull PsiElement reference, boolean isValueExpression) {
     PsiElement parent = reference.getParent();
     if (parent == null) return null;
@@ -289,6 +310,14 @@ public final class HaxeResolveChecks {
     // no point walking all the way up to HaxeFile,  once we reach a type/module definition it should be safe to stop.
     if (parent instanceof HaxeMethodDeclaration || parent instanceof HaxeFieldDeclaration ){
       return null;
+    }
+    if (isOwnValue(reference, parent)) return null;
+    if (parent instanceof HaxeFunctionLiteral functionLiteral) {
+      return reference instanceof HaxeExpression ? findExpectedReturnType(functionLiteral, isValueExpression) : null;
+    }
+    if (parent instanceof HaxeReturnStatement
+        && PsiTreeUtil.getParentOfType(parent, HaxeFunctionLiteral.class, HaxeMethod.class) instanceof HaxeFunctionLiteral functionLiteral) {
+      return findExpectedReturnType(functionLiteral, isValueExpression);
     }
 
     // final psi types (the ones where we can get expected type from)
