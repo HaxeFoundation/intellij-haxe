@@ -6,6 +6,7 @@ class LineTableTest {
 	public static function run(assert:Assert):Void {
 		parsesRowsAndAnswersMembership(assert);
 		resolvesBySuffixLikeTheRuntimeKeys(assert);
+		aFileOfTheSameNameElsewhereIsUnknown(assert);
 		malformedRowsAreSkipped(assert);
 	}
 
@@ -25,10 +26,13 @@ class LineTableTest {
 	}
 
 	static function resolvesBySuffixLikeTheRuntimeKeys(assert:Assert):Void {
-		// a moved checkout still matches its table entry by trailing segments
-		var lines = table().linesFor("D:/elsewhere/src/pack/Util.hx");
+		var lines = LineTable.parse("../src/pack/Util.hx|2\n").linesFor("D:/elsewhere/src/pack/Util.hx");
 		assert.isTrue(lines != null, "suffix-matched file resolves");
 		assert.isTrue(LineTable.hasLine(lines, 2), "and answers membership");
+	}
+
+	static function aFileOfTheSameNameElsewhereIsUnknown(assert:Assert):Void {
+		assert.isTrue(table().linesFor("C:/build/script/Main.hx") == null, "another folder's Main.hx has no lines here");
 	}
 
 	static function malformedRowsAreSkipped(assert:Assert):Void {

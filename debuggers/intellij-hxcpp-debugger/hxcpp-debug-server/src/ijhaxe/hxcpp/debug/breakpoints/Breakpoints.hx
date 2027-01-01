@@ -45,7 +45,8 @@ class Breakpoints {
 	public function setForSource(sourcePath:String, requested:Array<SourceBreakpoint>, ids:Array<Int>):Array<Breakpoint> {
 		clearSource(sourcePath);
 		var fileKey = fileMatcher().resolve(sourcePath);
-		var knownLines = lineTable != null ? lineTable.linesFor(sourcePath) : null;
+		var compiledPath = fileMatcher().fullPathOf(sourcePath);
+		var knownLines = lineTable != null && compiledPath != null ? lineTable.linesFor(compiledPath) : null;
 
 		var installed:Array<InstalledBreakpoint> = [];
 		var results:Array<Breakpoint> = [];

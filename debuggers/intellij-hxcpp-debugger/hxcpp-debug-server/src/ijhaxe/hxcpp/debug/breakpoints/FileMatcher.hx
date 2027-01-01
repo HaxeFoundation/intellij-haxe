@@ -27,9 +27,34 @@ class FileMatcher {
 		trailing segments; ties resolve to the first (registration order).
 	**/
 	public function resolve(requestedPath:String):Null<String> {
+		var index = indexOf(requestedPath);
+		return index >= 0 ? fileKeys[index] : null;
+	}
+
+	public function fullPathOf(requestedPath:String):Null<String> {
+		var index = indexOf(requestedPath);
+		return index >= 0 ? fullPaths[index] : null;
+	}
+
+	public static function sameFile(a:String, b:String):Bool {
+		var first = compiledSegments(a);
+		var second = compiledSegments(b);
+		var shorter = first.length < second.length ? first.length : second.length;
+		return shorter > 0 && sharedSuffixLength(first, second) == shorter;
+	}
+
+	static function compiledSegments(path:String):Array<String> {
+		var parts = segments(path == null ? null : haxe.io.Path.normalize(path));
+		while (parts.length > 0 && (parts[0] == ".." || parts[0] == ".")) {
+			parts.shift();
+		}
+		return parts;
+	}
+
+	function indexOf(requestedPath:String):Int {
 		var wanted = segments(requestedPath);
 		if (wanted.length == 0) {
-			return null;
+			return -1;
 		}
 		var bestIndex = -1;
 		var bestScore = 0;
@@ -40,7 +65,7 @@ class FileMatcher {
 				bestIndex = i;
 			}
 		}
-		return bestIndex >= 0 ? fileKeys[bestIndex] : null;
+		return bestIndex;
 	}
 
 	// The number of trailing path segments both paths share, compared

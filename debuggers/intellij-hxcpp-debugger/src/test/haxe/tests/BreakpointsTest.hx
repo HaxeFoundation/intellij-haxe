@@ -12,6 +12,7 @@ class BreakpointsTest {
 		runtimeNumberMapsBackToDapId(assert);
 		aLineWithoutCodeIsRejected(assert);
 		aFileUnknownToTheTableDegradesToFileLevel(assert);
+		aTableRowOfAnotherFileWithTheSameNameIsIgnored(assert);
 	}
 
 	static function withFiles(?lineTable:LineTable):{bp:Breakpoints, api:FakeDebuggerApi} {
@@ -78,5 +79,11 @@ class BreakpointsTest {
 		var results = t.bp.setForSource("C:/build/src/Main.hx", [bp(15)], [1]);
 		assert.isTrue(results[0].verified, "unknown-to-table file stays file-level verified");
 		assert.equals(1, t.api.installedBreakpoints.length, "and the breakpoint is installed");
+	}
+
+	static function aTableRowOfAnotherFileWithTheSameNameIsIgnored(assert:Assert):Void {
+		var t = withFiles(LineTable.parse("C:/build/tools/Main.hx|1\n"));
+		var results = t.bp.setForSource("C:/build/src/Main.hx", [bp(15)], [1]);
+		assert.isTrue(results[0].verified, "the lines of a different Main.hx say nothing about this one");
 	}
 }
