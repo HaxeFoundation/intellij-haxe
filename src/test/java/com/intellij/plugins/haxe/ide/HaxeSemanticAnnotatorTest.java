@@ -231,6 +231,13 @@ public class HaxeSemanticAnnotatorTest extends HaxeSemanticAnnotatorTestBase {
   }
 
   @Test
+  @DisplayName("class of a wildcard import used as a value")
+  public void testWildcardImportedClassAsValue() throws Throwable {
+    myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
+    doTestNoFixWithWarnings();
+  }
+
+  @Test
   @DisplayName("unification rules")
   public void testUnificationRules() throws Exception {
     doTestNoFixWithWarnings();

@@ -1299,52 +1299,38 @@ public class HaxeResolveUtil {
 
   @NotNull
   public static List<PsiElement> searchInImports(HaxeFileModel file, String name) {
-    List<PsiElement> results = new ArrayList<>();
-    results.addAll(searchInSpecifiedImports(file, name));
-    results.addAll(searchInDirectoryImports(file, name));
-    return results;
+    ImportMatches own = ImportMatches.in(file, name);
+    Set<PsiElement> results = new LinkedHashSet<>(own.named);
+    List<PsiElement> fromPackageWildcards = new ArrayList<>(own.fromPackageWildcards);
+    walkDirectoryImports(file, importModel -> {
+      ImportMatches inherited = ImportMatches.in(importModel, name);
+      results.addAll(inherited.named);
+      fromPackageWildcards.addAll(inherited.fromPackageWildcards);
+      return inherited.named.isEmpty();
+    });
+    if (results.stream().noneMatch(ImportMatches::isType)) results.addAll(fromPackageWildcards);
+    return new ArrayList<>(results);
   }
 
-  @NotNull
-  public static List<PsiElement> searchInSpecifiedImports(HaxeFileModel file, String name) {
-    List<PsiElement> results = new ArrayList<>();
-    List<HaxeImportableModel> models = file.getOrderedImportAndUsingModels();
-    for (int i = models.size() - 1; i >= 0; i--) {
-      HaxeImportableModel model = models.get(i);
+  private record ImportMatches(@NotNull List<PsiElement> named, @NotNull List<PsiElement> fromPackageWildcards) {
 
-      if (model instanceof HaxeImportModel importModel) {
-        results.addAll(importModel.exposeAllByName(name));
-      } else {
-        PsiElement element = model.exposeByName(name);
-        if (element != null) {
-          results.add(element);
+    static ImportMatches in(@NotNull HaxeFileModel file, @NotNull String name) {
+      ImportMatches matches = new ImportMatches(new ArrayList<>(), new ArrayList<>());
+      for (HaxeImportableModel model : file.getOrderedImportAndUsingModels().reversed()) {
+        if (model instanceof HaxeImportModel importModel) {
+          (importModel.isPackageWildcard() ? matches.fromPackageWildcards : matches.named).addAll(importModel.exposeAllByName(name));
+        }
+        else {
+          PsiElement element = model.exposeByName(name);
+          if (element != null) matches.named.add(element);
         }
       }
+      return matches;
     }
-    return results;
-  }
 
-
-  /**
-   * Searches for import.hx files between the file's directory and the source root,
-   * examining each for matches.
-   *
-   * @param file The file that has import statements to match.
-   * @param name The name of the Type that we are searching for.
-   * @return List of PSI element for the Type, if found; empty list, otherwise.
-   */
-  @NotNull
-  private static List<PsiElement> searchInDirectoryImports(HaxeFileModel file, String name) {
-    List<PsiElement> results = new ArrayList<>();
-    walkDirectoryImports(file, (importModel) -> {
-      List<PsiElement> elements = searchInSpecifiedImports(importModel, name);
-      if (!elements.isEmpty()) {
-        results.addAll(elements);
-        return false;
-      }
-      return true;
-    });
-    return results;
+    static boolean isType(@NotNull PsiElement element) {
+      return element instanceof HaxeClass || element.getParent() instanceof HaxeClass;
+    }
   }
 
   /**
