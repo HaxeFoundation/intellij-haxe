@@ -28,6 +28,7 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiParserFacade;
 import com.intellij.psi.util.PsiTreeUtil;
 import lombok.CustomLog;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
@@ -59,7 +60,7 @@ public class HaxeAddImportHelper {
       return null;
     }
     PsiElement child = PsiTreeUtil.findChildOfType(file, HaxePackageStatement.class);
-    List<HaxeImportStatement> importStatements = PsiTreeUtil.findChildrenOfType(file, HaxeImportStatement.class).stream().toList();
+    List<HaxeImportStatement> importStatements = liveImports(file);
     if(!importStatements.isEmpty()) {
       child = importStatements.get(importStatements.size()-1);
     }
@@ -79,7 +80,7 @@ public class HaxeAddImportHelper {
       return null;
     }
     PsiElement child = PsiTreeUtil.findChildOfType(file, HaxePackageStatement.class);
-    List<HaxeImportStatement> importStatements = PsiTreeUtil.findChildrenOfType(file, HaxeImportStatement.class).stream().toList();
+    List<HaxeImportStatement> importStatements = liveImports(file);
     if(!importStatements.isEmpty()) {
       child = importStatements.get(importStatements.size()-1);
     }
@@ -91,6 +92,11 @@ public class HaxeAddImportHelper {
       // if no package or import found (probably first import), we just add it to the top of the file
       return insertUsingTop(path, file);
     }
+  }
+
+  @NotNull
+  public static List<HaxeImportStatement> liveImports(@NotNull PsiFile file) {
+    return PsiTreeUtil.getChildrenOfTypeAsList(file, HaxeImportStatement.class);
   }
 
   private static HaxeImportStatement insertImportBefore(String path, PsiFile file, PsiElement child) {
