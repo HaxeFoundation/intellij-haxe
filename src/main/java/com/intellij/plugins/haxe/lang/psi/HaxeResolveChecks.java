@@ -208,6 +208,7 @@ public final class HaxeResolveChecks {
       PsiElement parent = reference.getParent();
       if (parent == null) return null;
       ResultHolder expectedType = findParentAssignType(referenceExpression);
+      if (expectedType != null && expectedType.isNullWrappedType()) expectedType = expectedType.tryUnwrapNullType();
       if (expectedType != null) {
         if (expectedType.getClassType() != null) {
           HaxeClass haxeClass = expectedType.getClassType().getHaxeClass();
@@ -629,10 +630,10 @@ public final class HaxeResolveChecks {
       HaxeSwitchStatement switchStatement = PsiTreeUtil.getParentOfType(reference, HaxeSwitchStatement.class);
       if (switchStatement != null) {
         ResultHolder possibleType = HaxeSwitchSubjectTypeCache.subjectType(switchStatement);
-        if (possibleType != null && possibleType.isEnum() && possibleType.getClassType() != null) {
-          SpecificHaxeClassReference type = possibleType.getClassType();
+        if (possibleType != null && possibleType.getClassType() != null
+            && possibleType.getClassType().fullyResolveTypeDefAndUnwrapNullTypeReference() instanceof SpecificHaxeClassReference type) {
           HaxeClassModel classModel = type.getHaxeClassModel();
-          if(classModel!= null) {
+          if (classModel != null && classModel.isEnum()) {
             HaxeBaseMemberModel member = classModel.getMember(reference.getText(), null);
             if (member != null) return List.of(member.getNameOrBasePsi());
           }
@@ -836,6 +837,12 @@ public final class HaxeResolveChecks {
         }
       }
 
+      if (referenceParent instanceof HaxeBitwiseExpression) {
+        ResultHolder matched = HaxePatternMatchedType.at(reference);
+        List<HaxeComponentName> member = matched == null ? null : findEnumMember(reference, matched.getType());
+        if (member != null) return member;
+      }
+
       if(referenceParent instanceof  HaxeSwitchCaseExpr || referenceParent instanceof HaxeSwitchCaseExprArray) {
         List<? extends PsiElement> psiElements = checkIsSwitchVar(reference);
         if(psiElements != null && !psiElements.isEmpty()) {
@@ -969,17 +976,25 @@ public final class HaxeResolveChecks {
     return -1;
   }
 
+  private static boolean isEnumValue(@NotNull HaxeNamedComponent member) {
+    return member instanceof HaxeEnumValueDeclaration || member instanceof HaxePsiField && !member.isStatic();
+  }
+
   @Nullable
-  private static List<HaxeComponentName> findEnumMember(HaxeReference reference, SpecificTypeReference typeReference) {
+  private static List<HaxeComponentName> findEnumMember(HaxeReference reference, SpecificTypeReference type) {
+      SpecificTypeReference typeReference = type instanceof SpecificHaxeClassReference wrapped && (wrapped.isNullType() || wrapped.isTypeDef())
+                                            ? wrapped.fullyResolveTypeDefAndUnwrapNullTypeReference()
+                                            : type;
       if (typeReference instanceof  SpecificHaxeClassReference classReference) {
         HaxeClassModel classModel = classReference.getHaxeClassModel();
         if (classModel != null && classModel.isEnum()) {
           HaxeClass haxeClass = classReference.getHaxeClass();
           if (haxeClass != null) {
-            List<HaxeNamedComponent> members = haxeClass.findHaxeMemberByName(reference.getText(), null);
-            if (!members.isEmpty()) {
-              HaxeNamedComponent name = members.getFirst();
-              HaxeComponentName componentName = name.getComponentName();
+            Optional<HaxeNamedComponent> value = haxeClass.findHaxeMemberByName(reference.getText(), null).stream()
+              .filter(HaxeResolveChecks::isEnumValue)
+              .findFirst();
+            if (value.isPresent()) {
+              HaxeComponentName componentName = value.get().getComponentName();
               if (componentName != null) {
                 LogResolution(reference, "via enum member name.");
                 return List.of(componentName);
