@@ -116,14 +116,18 @@ public class HaxeExpressionEvaluatorCacheService  {
     if (cached != null) return cached;
     ResultHolder dirty = dirtyMethodReturnTypes.get(method);
     boolean topLevel = isTopLevelCompute();
-    if (dirty != null && !(topLevel && dirtyRefreshArmed(method))) {
+    long stamp = HaxeCallExpressionEvaluatorCacheService.settledInfoStamp();
+    if (dirty != null && !(topLevel && dirtyRefreshArmed(method, stamp))) {
       HaxeEvaluationTaint.taint();
       return dirty;
     }
 
     long taintMark = HaxeEvaluationTaint.mark();
     ResultHolder computed = compute.get();
-    if (!computed.isCacheable()) return computed;
+    if (!computed.isCacheable()) {
+      if (dirty != null) dirtyRefreshAttempts.put(method, stamp);
+      return computed;
+    }
     boolean clean = !HaxeEvaluationTaint.taintedSince(taintMark);
     // clean Unknown inside a guarded computation is still path-dependent
     // (same rule as the expression cache's failure caching)
@@ -133,9 +137,9 @@ public class HaxeExpressionEvaluatorCacheService  {
       dirtyMethodReturnTypes.remove(method);
       dirtyRefreshAttempts.remove(method);
     }
-    else if (dirty == null) {
-      dirtyMethodReturnTypes.put(method, computed);
-      if (topLevel) dirtyRefreshAttempts.put(method, HaxeCallExpressionEvaluatorCacheService.settledInfoStamp());
+    else {
+      if (dirty == null) dirtyMethodReturnTypes.put(method, computed);
+      if (topLevel) dirtyRefreshAttempts.put(method, stamp);
     }
     return computed;
   }
@@ -145,13 +149,9 @@ public class HaxeExpressionEvaluatorCacheService  {
     return !HaxeCallExpressionEvaluatorCacheService.anyComputeInFlight() && !HaxeEvaluationTaint.insideGuardedComputation();
   }
 
-  /** Whether the dirty entry may be recomputed now; records the attempt, so this holds at most once per settled-information stamp. */
-  private boolean dirtyRefreshArmed(@NotNull PsiElement method) {
-    long stamp = HaxeCallExpressionEvaluatorCacheService.settledInfoStamp();
+  private boolean dirtyRefreshArmed(@NotNull PsiElement method, long stamp) {
     Long lastAttempt = dirtyRefreshAttempts.get(method);
-    if (lastAttempt != null && lastAttempt == stamp) return false;
-    dirtyRefreshAttempts.put(method, stamp);
-    return true;
+    return lastAttempt == null || lastAttempt != stamp;
   }
 
   public void clearCaches() {
