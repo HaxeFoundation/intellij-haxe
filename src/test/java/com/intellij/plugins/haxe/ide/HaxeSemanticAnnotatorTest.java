@@ -53,6 +53,13 @@ public class HaxeSemanticAnnotatorTest extends HaxeSemanticAnnotatorTestBase {
   }
 
   @Test
+  @DisplayName("nested prefix operators")
+  public void testNestedPrefixOperators() throws Exception {
+    myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
+    doTestNoFixWithWarnings();
+  }
+
+  @Test
   @DisplayName("interface methods should have type tags")
   public void testInterfaceMethodsShouldHaveTypeTags() throws Exception {
     doTestNoFixWithWarnings();
