@@ -50,6 +50,9 @@ public final class HaxeProcessDeclarationsHelper {
     addDeclarations(result, getStubChildrenOfAnyType(self, HaxeFieldDeclaration.class, HaxeMethodDeclaration.class));
 
     addLocalVarDeclarations(result, UsefulPsiTreeUtil.getChildrenOfType(self, HaxeLocalVarDeclarationList.class, stopper));
+    if (self instanceof HaxeLocalVarDeclarationList declarationList) {
+      result.addAll(declaredBefore(declarationList, lastParent));
+    }
     addDeclarations(result, UsefulPsiTreeUtil.getChildrenOfType(self, HaxeLocalFunctionDeclaration.class, stopper));
 
 
@@ -201,6 +204,13 @@ public final class HaxeProcessDeclarationsHelper {
       .filter(expression -> expression.getChildren().length == 1)
       .map(PsiElement.class::cast)
       .toList();
+  }
+
+  @NotNull
+  private static List<HaxeLocalVarDeclaration> declaredBefore(@NotNull HaxeLocalVarDeclarationList list, @Nullable PsiElement declaration) {
+    List<HaxeLocalVarDeclaration> declarations = list.getLocalVarDeclarationList();
+    int index = declarations.indexOf(declaration);
+    return index < 1 ? List.of() : declarations.subList(0, index).reversed();
   }
 
   private static void addLocalVarDeclarations(@NotNull Set<PsiElement> result,

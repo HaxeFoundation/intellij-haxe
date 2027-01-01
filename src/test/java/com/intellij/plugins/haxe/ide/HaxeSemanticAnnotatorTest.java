@@ -632,6 +632,13 @@ public class HaxeSemanticAnnotatorTest extends HaxeSemanticAnnotatorTestBase {
     }
 
     @Test
+    @DisplayName("variables of one statement")
+    public void testVariablesOfOneStatement() throws Exception {
+      myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
+      doTestNoFixWithWarnings();
+    }
+
+    @Test
     @DisplayName("capture var shadowing")
     public void testCaptureVarShadowing() throws Throwable {
       // unresolved symbols are used to confirm correct returned type
