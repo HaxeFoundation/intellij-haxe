@@ -1,5 +1,7 @@
 package;
 class Test {
+    static var total = 0;
+
     public static function main() {
         var foo = 1;
         "".charAt(0);
@@ -13,6 +15,11 @@ class Test {
         "$$${trace(";")}";
         '$$${getVal("'")}\'';
         'ca$$h money'; // Issue 303.
+        "$schema";
+        "{\"$ref\": 1}";
+        <warning descr="An expression that contains string interpolation should be wrapped with single-quotes.">"$schema and $foo"</warning>;
+        <warning descr="An expression that contains string interpolation should be wrapped with single-quotes.">"$total"</warning>;
+        [1].map(x -> <warning descr="An expression that contains string interpolation should be wrapped with single-quotes.">"$x"</warning>);
     }
 
     public static function getVal(s:String) {
