@@ -236,6 +236,13 @@ public class HaxeSemanticAnnotatorTest extends HaxeSemanticAnnotatorTestBase {
     doTestNoFixWithWarnings();
   }
 
+  @Test
+  @DisplayName("branches that throw or return")
+  public void testThrowingBranches() throws Exception {
+    myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
+    doTestNoFixWithWarnings();
+  }
+
   @Nested
   @RunInEdt(writeIntent = true)
   @DisplayName("unknown type propagation")

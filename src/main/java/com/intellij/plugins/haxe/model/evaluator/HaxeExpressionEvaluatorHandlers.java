@@ -27,6 +27,7 @@ import com.intellij.psi.tree.IElementType;
 import com.intellij.psi.util.CachedValueProvider;
 import com.intellij.psi.util.CachedValuesManager;
 import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.util.ArrayUtil;
 import lombok.CustomLog;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -70,6 +71,25 @@ public class HaxeExpressionEvaluatorHandlers {
   }
 
 
+  private static boolean leavesExpression(@Nullable PsiElement branch) {
+    return jumpAtTheEndOf(branch) != null;
+  }
+
+  @Nullable
+  private static PsiElement jumpAtTheEndOf(@Nullable PsiElement branch) {
+    return switch (branch) {
+      case HaxeThrowStatement ignored -> branch;
+      case HaxeReturnStatement ignored -> branch;
+      case HaxeBreakStatement ignored -> branch;
+      case HaxeContinueStatement ignored -> branch;
+      case HaxeValueExpression ignored -> jumpAtTheEndOf(branch.getLastChild());
+      case HaxeParenthesizedExpression ignored -> jumpAtTheEndOf(ArrayUtil.getLastElement(branch.getChildren()));
+      case HaxeBlockStatement ignored -> jumpAtTheEndOf(ArrayUtil.getLastElement(branch.getChildren()));
+      case HaxeCatchStatement ignored -> jumpAtTheEndOf(ArrayUtil.getLastElement(branch.getChildren()));
+      case null, default -> null;
+    };
+  }
+
   static ResultHolder handleTernaryExpression(
     HaxeExpressionEvaluatorContext context,
     HaxeGenericResolver resolver,
@@ -77,6 +97,9 @@ public class HaxeExpressionEvaluatorHandlers {
     HaxeExpression[] list = ternaryExpression.getExpressionList().toArray(new HaxeExpression[0]);
     SpecificTypeReference type1 = handle(list[1], context, resolver).getType();
     SpecificTypeReference type2 = handle(list[2], context, resolver).getType();
+    if (leavesExpression(list[1]) != leavesExpression(list[2])) {
+      return (leavesExpression(list[1]) ? type2 : type1).createHolder();
+    }
     return HaxeTypeUnifier.unify(type1, type2, ternaryExpression, context.getScope().unificationRules)
       .createHolder();
   }
@@ -115,6 +138,7 @@ public class HaxeExpressionEvaluatorHandlers {
       if (right != null && right.isTypeParameter()) right = tryResolveTypeParameter(right, resolver);
 
       if(left == null || right == null) return createUnknown(expression);
+      if (expression instanceof HaxeCoalescingExpression && leavesExpression(rightExpression)) return left.createHolder();
 
       return HaxeOperatorResolver.getBinaryOperatorResult(expression, left, right, expression.getOperator(), context).createHolder();
     }
@@ -1116,6 +1140,10 @@ public class HaxeExpressionEvaluatorHandlers {
     if(context.getScope().unificationRules != UnificationRules.IGNORE_VOID) {
       // No 'else' clause means the if results in a Void type.
       if (null == tFalse) tFalse = SpecificHaxeClassReference.getVoid(ifStatement);
+    }
+    if (leavesExpression(eTrue) != leavesExpression(eFalse)) {
+      if (leavesExpression(eTrue)) tTrue = null;
+      else tFalse = null;
     }
     // TODO create rule use first on unknown
     return HaxeTypeUnifier.unify(tTrue, tFalse, ifStatement, context.getScope().unificationRules).createHolder();
@@ -2454,11 +2482,17 @@ public class HaxeExpressionEvaluatorHandlers {
     //  we should also iterate trough so we can pick up any return statements
     @NotNull PsiElement[] children = tryStatement.getChildren();
     List<ResultHolder> blockResults = new ArrayList<>();
+    List<ResultHolder> returnedResults = new ArrayList<>();
     for (PsiElement child : children) {
-      blockResults.add(handle(child, context, resolver));
+      ResultHolder blockResult = handle(child, context, resolver);
+      PsiElement jump = jumpAtTheEndOf(child);
+      if (jump == null) blockResults.add(blockResult);
+      if (jump instanceof HaxeReturnStatement) returnedResults.add(blockResult);
     }
+    List<ResultHolder> results = blockResults.isEmpty() ? returnedResults : blockResults;
+    if (results.isEmpty()) return createUnknown(tryStatement);
     UnificationRules rules = context.getScope().unificationRules;
-    return HaxeTypeUnifier.unifyHolders(blockResults, tryStatement, rules);
+    return HaxeTypeUnifier.unifyHolders(results, tryStatement, rules);
   }
   @NotNull
   static ResultHolder handleCatchStatement(HaxeExpressionEvaluatorContext context,
