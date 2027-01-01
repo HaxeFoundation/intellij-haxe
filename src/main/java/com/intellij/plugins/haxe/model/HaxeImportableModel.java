@@ -72,7 +72,11 @@ public abstract class HaxeImportableModel implements HaxeExposableModel {
 
 
     return CachedValuesManager.getCachedValue(importableModel.getBasePsi(), () -> {
-      Set<HaxeModel> exposedMembers = importableModel.getExposedMembersInternal();
+      Map<Object, HaxeModel> membersByDeclaration = new HashMap<>();
+      for (HaxeModel member : importableModel.getExposedMembersInternal()) {
+        membersByDeclaration.putIfAbsent(member instanceof HaxeBaseMemberModel ? member.getBasePsi() : member, member);
+      }
+      Collection<HaxeModel> exposedMembers = membersByDeclaration.values();
       PsiElement[] dependencies = new PsiElement[exposedMembers.size() + 1];
       int i = 0;
       dependencies[i++] = importableModel.getBasePsi();
