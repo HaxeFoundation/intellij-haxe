@@ -643,6 +643,16 @@ public final class HaxeResolveChecks {
     return null;
   }
 
+  static List<? extends PsiElement> checkComparedEnum(HaxeReference reference) {
+    if (HaxeResolveUtil.getLeftReference(reference) != null) return null;
+    PsiElement operand = reference.getParent() instanceof HaxeCallExpression call && call.getExpression() == reference ? call : reference;
+    if (!(operand.getParent() instanceof HaxeBinaryExpression comparison)) return null;
+    if (!(comparison instanceof HaxeCompareExpression) && !(comparison instanceof HaxeCoalescingExpression)) return null;
+    List<HaxeExpression> operands = PsiTreeUtil.getChildrenOfTypeAsList(comparison, HaxeExpression.class);
+    if (operands.size() != 2 || operands.getLast() != operand) return null;
+    return findEnumMember(reference, HaxeExpressionEvaluator.evaluateFullyResolved(operands.getFirst()));
+  }
+
   // checks if we are attempting to  assign an enum type, this makes sure we chose the enum value and not competing class names
   static List<? extends PsiElement> checkEnumMemberHints(HaxeReference reference) {
     if (reference instanceof HaxeReferenceExpressionImpl) {
@@ -969,17 +979,25 @@ public final class HaxeResolveChecks {
     return -1;
   }
 
+  private static boolean isEnumValue(@NotNull HaxeNamedComponent member) {
+    return member instanceof HaxeEnumValueDeclaration || member instanceof HaxePsiField && !member.isStatic();
+  }
+
   @Nullable
-  private static List<HaxeComponentName> findEnumMember(HaxeReference reference, SpecificTypeReference typeReference) {
+  private static List<HaxeComponentName> findEnumMember(HaxeReference reference, SpecificTypeReference type) {
+      SpecificTypeReference typeReference = type instanceof SpecificHaxeClassReference wrapped && (wrapped.isNullType() || wrapped.isTypeDef())
+                                            ? wrapped.fullyResolveTypeDefAndUnwrapNullTypeReference()
+                                            : type;
       if (typeReference instanceof  SpecificHaxeClassReference classReference) {
         HaxeClassModel classModel = classReference.getHaxeClassModel();
         if (classModel != null && classModel.isEnum()) {
           HaxeClass haxeClass = classReference.getHaxeClass();
           if (haxeClass != null) {
-            List<HaxeNamedComponent> members = haxeClass.findHaxeMemberByName(reference.getText(), null);
-            if (!members.isEmpty()) {
-              HaxeNamedComponent name = members.getFirst();
-              HaxeComponentName componentName = name.getComponentName();
+            Optional<HaxeNamedComponent> value = haxeClass.findHaxeMemberByName(reference.getText(), null).stream()
+              .filter(HaxeResolveChecks::isEnumValue)
+              .findFirst();
+            if (value.isPresent()) {
+              HaxeComponentName componentName = value.get().getComponentName();
               if (componentName != null) {
                 LogResolution(reference, "via enum member name.");
                 return List.of(componentName);
