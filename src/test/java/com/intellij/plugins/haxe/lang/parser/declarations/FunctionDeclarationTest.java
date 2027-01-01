@@ -130,6 +130,12 @@ public class FunctionDeclarationTest extends DeclarationTestBase {
   }
 
   @Test
+  @DisplayName("braceless body assigning a function")
+  public void testBracelessBodyAssigningFunction() throws Throwable {
+    doTest(true, true);
+  }
+
+  @Test
   @DisplayName("abstract prototype declarations")
   public void testAbstractPrototypeDeclarations() throws Throwable {
     doTest(true);
