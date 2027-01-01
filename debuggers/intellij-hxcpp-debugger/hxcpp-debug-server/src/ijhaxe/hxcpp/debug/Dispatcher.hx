@@ -418,16 +418,17 @@ class Dispatcher {
 		}
 		var location = (args.frameId != null) ? framesById.get(args.frameId) : null;
 		var thread = location != null ? location.thread : lastStoppedThread;
+		var stack = stoppedStacks.get(thread);
 		var frame;
 		if (location != null) {
 			frame = location.index;
 		} else {
 			// the innermost frame has the highest hxcpp index
-			var stack = stoppedStacks.get(lastStoppedThread);
 			frame = stack != null ? stack.length - 1 : 0;
 		}
+		var frameClass = stack != null && frame < stack.length ? stack[frame].className : null;
 		try {
-			var value = evaluator.evaluate(thread, frame, args.expression);
+			var value = evaluator.evaluate(thread, frame, args.expression, frameClass);
 			var presented = variablesView.present(value);
 			sendResponse(seq, command, true, {result: presented.value, type: presented.type, variablesReference: presented.variablesReference});
 		} catch (e:Dynamic) {
@@ -631,7 +632,7 @@ class Dispatcher {
 		// frame index.
 		if (status == DebugThread.STATUS_STOPPED_BREAKPOINT && breakpoint >= 0) {
 			var condition = breakpoints.conditionForRuntimeNumber(breakpoint);
-			if (condition != null && condition != "" && !evaluator.conditionHolds(threadNumber, stack.length - 1, condition)) {
+			if (condition != null && condition != "" && !evaluator.conditionHolds(threadNumber, stack.length - 1, condition, stack[stack.length - 1].className)) {
 				invalidateReferences();
 				stoppedStacks.clear(); // continueThreads resumes every thread
 				debugger.continueThreads(threadNumber, 1);

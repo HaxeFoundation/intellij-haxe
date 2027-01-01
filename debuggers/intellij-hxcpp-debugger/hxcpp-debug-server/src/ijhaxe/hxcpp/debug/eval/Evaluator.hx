@@ -32,12 +32,13 @@ class Evaluator {
 		value. A top-level `name = value` writes back to the frame (and returns
 		the stored value). Throws a String message on a parse/eval error.
 	**/
-	public function evaluate(thread:Int, frame:Int, expression:String):Dynamic {
+	public function evaluate(thread:Int, frame:Int, expression:String, ?frameClass:String):Dynamic {
 		var trimmed = StringTools.trim(expression);
 		var assignment = topLevelAssignment(trimmed);
 
-		var interp = new ResolvingInterp();
-		for (name in debugger.stackVariables(thread, frame)) {
+		var names = debugger.stackVariables(thread, frame);
+		var interp = new ResolvingInterp(frameClass);
+		for (name in names) {
 			// A corrupt slot is skipped rather than failing the whole
 			// expression; only an expression that USES it fails, with
 			// EUnknownVariable.
@@ -60,6 +61,9 @@ class Evaluator {
 		}
 
 		if (assignment != null) {
+			if (names.indexOf(assignment.name) < 0 && interp.setMember(assignment.name, value)) {
+				return interp.resolve(assignment.name);
+			}
 			// persist to the debuggee frame, not just hscript's scratch scope
 			return debugger.setStackVariableValue(thread, frame, assignment.name, value);
 		}
@@ -72,9 +76,9 @@ class Evaluator {
 		returns true, so a broken condition stops at the breakpoint instead of
 		silently skipping it.
 	**/
-	public function conditionHolds(thread:Int, frame:Int, condition:String):Bool {
+	public function conditionHolds(thread:Int, frame:Int, condition:String, ?frameClass:String):Bool {
 		return try {
-			var result = evaluate(thread, frame, condition);
+			var result = evaluate(thread, frame, condition, frameClass);
 			// only a real Bool decides; anything else fails safe (stops)
 			Std.isOfType(result, Bool) ? (result : Bool) : true;
 		} catch (e:Dynamic) {
@@ -176,6 +180,12 @@ private class ResolvingInterp extends Interp {
 	// The package objects created by bindTypePaths, so that chains sharing a
 	// root (`a.b.X` and `a.c.Y`) merge instead of overwriting each other.
 	final packageRoots = new Map<String, Dynamic>();
+	final frameClass:Null<String>;
+
+	public function new(frameClass:Null<String>) {
+		super();
+		this.frameClass = frameClass;
+	}
 
 	/**
 		Bypasses `Interp.exprReturn`. On hxcpp, a catch typed to one enum
@@ -211,9 +221,13 @@ private class ResolvingInterp extends Interp {
 		}
 	}
 
-	override function resolve(id:String):Dynamic {
+	override public function resolve(id:String):Dynamic {
 		if (variables.exists(id)) {
 			return variables.get(id);
+		}
+		var owner = memberOwner(id, "get_");
+		if (owner != null) {
+			return Reflect.getProperty(owner, id);
 		}
 		var cls = Type.resolveClass(id);
 		if (cls != null) {
@@ -224,6 +238,35 @@ private class ResolvingInterp extends Interp {
 			return en;
 		}
 		return super.resolve(id); // throws EUnknownVariable
+	}
+
+	public function setMember(id:String, value:Dynamic):Bool {
+		var owner = memberOwner(id, "set_");
+		if (owner == null) {
+			return false;
+		}
+		Reflect.setProperty(owner, id, value);
+		return true;
+	}
+
+	function memberOwner(id:String, accessor:String):Dynamic {
+		var self:Dynamic = variables.get(variables.exists("this") ? "this" : "_gthis");
+		var selfClass = self != null ? Type.getClass(self) : null;
+		if (selfClass != null && declares(Type.getInstanceFields(selfClass), id, accessor)) {
+			return self;
+		}
+		var owner = frameClass != null ? Type.resolveClass(frameClass) : selfClass;
+		while (owner != null) {
+			if (declares(Type.getClassFields(owner), id, accessor)) {
+				return owner;
+			}
+			owner = Type.getSuperClass(owner);
+		}
+		return null;
+	}
+
+	static function declares(fields:Array<String>, id:String, accessor:String):Bool {
+		return fields.indexOf(id) >= 0 || fields.indexOf(accessor + id) >= 0;
 	}
 
 	/**

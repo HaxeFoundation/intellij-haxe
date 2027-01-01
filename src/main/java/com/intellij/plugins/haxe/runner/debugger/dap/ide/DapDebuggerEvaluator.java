@@ -1,13 +1,25 @@
 package com.intellij.plugins.haxe.runner.debugger.dap.ide;
 
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.editor.Document;
+import com.intellij.openapi.project.DumbService;
+import com.intellij.openapi.project.Project;
+import com.intellij.plugins.haxe.runner.debugger.HaxeDebuggerExpressions;
+import com.intellij.plugins.haxe.runner.debugger.HaxeDebuggerSupportUtils;
 import com.intellij.plugins.haxe.runner.debugger.dap.protocol.Response;
 import com.intellij.plugins.haxe.runner.debugger.dap.protocol.Variable;
 import com.intellij.plugins.haxe.runner.debugger.dap.protocol.requests.*;
 import com.intellij.plugins.haxe.runner.debugger.dap.protocol.responses.*;
+import com.intellij.psi.PsiElement;
+import com.intellij.util.concurrency.AppExecutorUtil;
 import com.intellij.xdebugger.XSourcePosition;
+import com.intellij.xdebugger.evaluation.ExpressionInfo;
 import com.intellij.xdebugger.evaluation.XDebuggerEvaluator;
+import java.util.regex.Pattern;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.concurrency.Promise;
 
 /**
  * Watches/hover/Evaluate-dialog support: the expression goes to the server's
@@ -15,6 +27,9 @@ import org.jetbrains.annotations.Nullable;
  * names qualified against the frame file's imports).
  */
 final class DapDebuggerEvaluator extends XDebuggerEvaluator {
+  private static final Logger LOG = Logger.getInstance(DapDebuggerEvaluator.class);
+  private static final Pattern INT_OR_STRING = Pattern.compile("-?\\d+|\".*\"", Pattern.DOTALL);
+
   private final DapDebugProcess process;
   private final int frameId;
   private final @Nullable XSourcePosition framePosition;
@@ -23,6 +38,14 @@ final class DapDebuggerEvaluator extends XDebuggerEvaluator {
     this.process = process;
     this.frameId = frameId;
     this.framePosition = framePosition;
+  }
+
+  @Override
+  public @NotNull Promise<ExpressionInfo> getExpressionInfoAtOffsetAsync(@NotNull Project project, @NotNull Document document,
+                                                                         int offset, boolean sideEffectsAllowed) {
+    return ReadAction.nonBlocking(() -> HaxeDebuggerExpressions.atOffset(project, document, offset, sideEffectsAllowed))
+      .expireWhen(project::isDisposed)
+      .submit(AppExecutorUtil.getAppExecutorService());
   }
 
   @Override
@@ -36,7 +59,7 @@ final class DapDebuggerEvaluator extends XDebuggerEvaluator {
       if (response instanceof EvaluateResponse evaluated && response.isSuccess()) {
         Variable result = new Variable();
         result.setName(expression);
-        result.setValue(evaluated.getBody().getResult());
+        result.setValue(withConstantName(expression, evaluated.getBody().getResult()));
         result.setType(evaluated.getBody().getType());
         result.setVariablesReference(evaluated.getBody().getVariablesReference());
         // a watch/hover result has no editable container (0); child expansion
@@ -56,5 +79,22 @@ final class DapDebuggerEvaluator extends XDebuggerEvaluator {
         callback.errorOccurred(message);
       }
     }, () -> callback.errorOccurred("Debug session is shutting down"));
+  }
+
+  private @Nullable String withConstantName(String expression, @Nullable String value) {
+    if (framePosition == null || value == null || !INT_OR_STRING.matcher(value).matches()) return value;
+    Project project = process.getSession().getProject();
+    try {
+      String name = ReadAction.nonBlocking(() -> {
+        if (DumbService.isDumb(project)) return null;
+        PsiElement context = HaxeDebuggerSupportUtils.getContextElement(framePosition.getFile(), framePosition.getOffset(), project);
+        return context != null ? HaxeDebuggerExpressions.constantName(project, context, expression, value) : null;
+      }).executeSynchronously();
+      return name != null ? value + " (" + name + ")" : value;
+    }
+    catch (RuntimeException e) {
+      LOG.warn("Could not name the value of '" + expression + "'", e);
+      return value;
+    }
   }
 }

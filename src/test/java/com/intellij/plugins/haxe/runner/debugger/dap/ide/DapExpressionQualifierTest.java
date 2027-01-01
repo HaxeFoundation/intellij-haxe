@@ -1,4 +1,4 @@
-package com.intellij.plugins.haxe.runner.debugger.hashlink;
+package com.intellij.plugins.haxe.runner.debugger.dap.ide;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -16,7 +16,7 @@ import com.intellij.psi.PsiElement;
 import java.util.List;
 
 /**
- * The eager name-qualification linchpin: {@link HashLinkExpressionQualifier}
+ * The eager name-qualification linchpin: {@link DapExpressionQualifier}
  * rewrites a bare class reference in an evaluate expression to its
  * fully-qualified name using the breakpoint file's imports/scope, so the adapter
  * — which resolves class-qualified statics only by FQN — accepts {@code
@@ -24,8 +24,8 @@ import java.util.List;
  * (before sending) is what keeps a side-effecting sub-expression from being
  * re-evaluated on a lazy retry.
  */
-@DisplayName("Debugger: hashlink expression qualifier")
-public class HashLinkExpressionQualifierTest extends HaxeLightFixtureTestCase {
+@DisplayName("Debugger: expression qualifier")
+public class DapExpressionQualifierTest extends HaxeLightFixtureTestCase {
 
   @Override
   protected String getBasePath() {
@@ -49,14 +49,14 @@ public class HashLinkExpressionQualifierTest extends HaxeLightFixtureTestCase {
   @FieldSource("IMPORTING_CONTEXT_REWRITES")
   @DisplayName("rewrites against the importing context")
   public void testRewritesAgainstTheImportingContext(String expression, String expected) {
-    assertEquals(expected, HashLinkExpressionQualifier.rewrite(getProject(), importingContext(), expression));
+    assertEquals(expected, DapExpressionQualifier.rewrite(getProject(), importingContext(), expression));
   }
 
   @Test
   @DisplayName("same package class needs no import")
   public void testSamePackageClassNeedsNoImport() {
     PsiElement context = contextIn("package pkg;\nclass Main { static function main() { var here<caret> = 0; } }");
-    assertEquals("pkg.Deep.marker", HashLinkExpressionQualifier.rewrite(getProject(), context, "Deep.marker"));
+    assertEquals("pkg.Deep.marker", DapExpressionQualifier.rewrite(getProject(), context, "Deep.marker"));
   }
 
   /**
@@ -73,7 +73,7 @@ public class HashLinkExpressionQualifierTest extends HaxeLightFixtureTestCase {
                               "package other;\nclass Main { static function main() { var here<caret> = 0; } }");
     PsiElement context = contextAtCaret();
 
-    assertEquals("far.Widget.count", HashLinkExpressionQualifier.rewrite(getProject(), context, "Widget.count"));
+    assertEquals("far.Widget.count", DapExpressionQualifier.rewrite(getProject(), context, "Widget.count"));
   }
 
   /** Two classes share the short name — ambiguous, so the qualifier leaves it bare. */
@@ -88,7 +88,7 @@ public class HashLinkExpressionQualifierTest extends HaxeLightFixtureTestCase {
                               "package other;\nclass Main { static function main() { var here<caret> = 0; } }");
     PsiElement context = contextAtCaret();
 
-    assertEquals("Widget.count", HashLinkExpressionQualifier.rewrite(getProject(), context, "Widget.count"));
+    assertEquals("Widget.count", DapExpressionQualifier.rewrite(getProject(), context, "Widget.count"));
   }
 
   /** The caret context of {@code mainSource} in the Deep-declaring project. */

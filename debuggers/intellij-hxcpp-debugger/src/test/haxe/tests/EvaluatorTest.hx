@@ -12,6 +12,9 @@ class EvaluatorTest {
 		methodCallsMutateTheRealObject(assert);
 		staticCallsReachRealCompiledCode(assert);
 		constructionAndCallsCompose(assert);
+		bareMembersResolveThroughThis(assert);
+		bareStaticsResolveThroughTheFrameClass(assert);
+		bareMemberAssignmentReachesTheObject(assert);
 
 		dottedPackagePathsResolve(assert);
 		unknownIdentifiersStillError(assert);
@@ -93,6 +96,48 @@ class EvaluatorTest {
 		var t = make();
 		assert.equals(9, t.eval.evaluate(0, 0, "new EvalTarget(4).addTo(5)"), "constructs a real instance and calls it");
 		assert.equals(4, t.eval.evaluate(0, 0, "Std.int(4.7)"), "std-library statics resolve too");
+	}
+
+	static function bareMembersResolveThroughThis(assert:Assert):Void {
+		var t = make();
+		t.api.localNames = ["this", "label"];
+		t.api.localValues.set("this", new EvalMembers(new EvalMembers()));
+		t.api.localValues.set("label", "local");
+		assert.equals(3, t.eval.evaluate(0, 0, "count"), "a field of this");
+		assert.equals(6, t.eval.evaluate(0, 0, "doubled"), "a property runs its getter");
+		assert.equals(6, t.eval.evaluate(0, 0, "child.doubled"), "a chain starting at a field of this");
+		assert.equals("local", t.eval.evaluate(0, 0, "label"), "a local shadows the field");
+		assert.equals("first", t.eval.evaluate(0, 0, "child.label"), "an inherited field");
+		assert.isTrue(!t.eval.conditionHolds(0, 0, "count == 4"), "a condition on a field of this");
+
+		t.api.localNames = ["_gthis"];
+		t.api.localValues.set("_gthis", new EvalMembers());
+		assert.equals(3, t.eval.evaluate(0, 0, "count"), "a field of the captured this");
+	}
+
+	static function bareStaticsResolveThroughTheFrameClass(assert:Assert):Void {
+		var t = make();
+		EvalMembers.shared = 5;
+		assert.equals(5, t.eval.evaluate(0, 0, "shared", "EvalMembers"), "a static of the frame's class");
+		assert.equals("base", t.eval.evaluate(0, 0, "inherited", "EvalMembers"), "a static of a superclass");
+		assert.isTrue(!t.eval.conditionHolds(0, 0, "shared == 6", "EvalMembers"), "a condition on a static");
+		assert.isTrue(t.eval.conditionHolds(0, 0, "shared == 6", "NoSuchClass"), "an unknown frame class still fails safe");
+	}
+
+	static function bareMemberAssignmentReachesTheObject(assert:Assert):Void {
+		var t = make();
+		var owner = new EvalMembers();
+		t.api.localNames = ["this", "label"];
+		t.api.localValues.set("this", owner);
+		assert.equals(8, t.eval.evaluate(0, 0, "count = 8"), "assigning a field returns its value");
+		assert.equals(8, Reflect.field(owner, "count"), "the object changed");
+		assert.equals(20, t.eval.evaluate(0, 0, "doubled = 20"), "assigning a property runs its setter");
+		assert.equals(10, Reflect.field(owner, "count"), "the setter changed the object");
+		assert.equals(6, t.eval.evaluate(0, 0, "shared = 6", "EvalMembers"), "assigning a static");
+		assert.equals(6, EvalMembers.shared, "the static changed");
+		assert.equals(0, t.api.setVarCalls.length, "no local was written");
+		t.eval.evaluate(0, 0, "label = \"x\"");
+		assert.equals(1, t.api.setVarCalls.length, "a local of the same name is written instead");
 	}
 
 	static function dottedPackagePathsResolve(assert:Assert):Void {
