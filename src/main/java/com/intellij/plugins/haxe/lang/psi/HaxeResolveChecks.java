@@ -493,8 +493,8 @@ public final class HaxeResolveChecks {
   }
 
   private static @Nullable ResultHolder findTypeFromPatternMatchExpression(HaxeReferenceExpression referenceExpression) {
-    HaxeReference leftReference = HaxeResolveUtil.getLeftReference(referenceExpression);
-    if (leftReference instanceof HaxeReferenceExpression callieReference) {
+    HaxeReference callieReference = HaxeResolveUtil.getLeftReference(referenceExpression);
+    if (callieReference != null) {
       ResultHolder callieType = HaxeExpressionEvaluator.evaluate(callieReference).result;
       if (callieType != null && callieType.getType() instanceof SpecificHaxeClassReference classReference) {
         SpecificTypeReference resolvedType = classReference.fullyResolveTypeDefAndUnwrapNullTypeReference();
