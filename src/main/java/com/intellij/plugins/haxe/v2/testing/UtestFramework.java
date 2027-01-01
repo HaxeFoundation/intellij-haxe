@@ -24,6 +24,7 @@ public final class UtestFramework implements HaxeTestFramework {
 
   private static final Set<String> ITEST_MARKER = Set.of("utest.ITest");
   private static final List<String> TEST_METHOD_PREFIXES = List.of("test", "spec");
+  private static final Set<String> FIXTURE_METHODS = Set.of("setupClass", "setup", "teardown", "teardownClass");
 
   @Override
   public boolean isTestClass(@NotNull HaxeClass haxeClass) {
@@ -40,7 +41,15 @@ public final class UtestFramework implements HaxeTestFramework {
 
   @Override
   public boolean isTestMethod(@NotNull HaxeMethod method) {
-    if (!hasTestMethodPrefix(method.getName())) return false;
+    return hasTestMethodPrefix(method.getName()) && isInstanceMethodOfTestClass(method);
+  }
+
+  @Override
+  public boolean isFixtureMethod(@NotNull HaxeMethod method) {
+    return FIXTURE_METHODS.contains(method.getName()) && isInstanceMethodOfTestClass(method);
+  }
+
+  private boolean isInstanceMethodOfTestClass(@NotNull HaxeMethod method) {
     if (DumbService.isDumb(method.getProject())) return false;
     try {
       HaxeMethodModel model = method.getModel();

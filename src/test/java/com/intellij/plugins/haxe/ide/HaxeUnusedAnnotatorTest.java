@@ -37,6 +37,14 @@ public class HaxeUnusedAnnotatorTest extends HaxeSemanticAnnotatorTestBase {
     }
 
     @Test
+    @DisplayName("methods the language or a test framework calls")
+    public void testMethodsCalledFromOutside() throws Exception {
+        myFixture.enableInspections(HaxeUnusedMethodInspection.class);
+        myFixture.addFileToProject("utest/ITest.hx", "package utest; interface ITest {}");
+        doTestNoFixWithWeakWarnings("MethodsCalledFromOutside.hx");
+    }
+
+    @Test
     @DisplayName("unused method abstract impl test")
     public void testUnusedMethodAbstractImplTest() throws Exception {
         myFixture.enableInspections(

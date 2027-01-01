@@ -44,6 +44,10 @@ public interface HaxeTestFramework {
   /** Whether the method is an individual test of this framework. Detection only - may answer false in dumb mode. */
   boolean isTestMethod(@NotNull HaxeMethod method);
 
+  default boolean isFixtureMethod(@NotNull HaxeMethod method) {
+    return false;
+  }
+
   /** The framework's extracted shipped-reporter classpath root (the value {@link #reportingArgs} takes), or null when extraction failed. */
   @Nullable
   String reporterClasspath();

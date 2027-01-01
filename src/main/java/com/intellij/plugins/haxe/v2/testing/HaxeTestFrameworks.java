@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.intellij.plugins.haxe.lang.psi.HaxeMethod;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -26,6 +27,10 @@ public final class HaxeTestFrameworks {
     List.of(new MunitFramework(), new BuddyFramework(), new TinkFramework(), new UtestFramework());
 
   private HaxeTestFrameworks() {
+  }
+
+  public static boolean isCalledByFramework(@NotNull HaxeMethod method) {
+    return ALL.stream().anyMatch(framework -> framework.isTestMethod(method) || framework.isFixtureMethod(method));
   }
 
   /** The tests build's framework, from the SELECTED section's -lib declarations. Call inside a read action. */
