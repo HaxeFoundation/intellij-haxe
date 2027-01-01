@@ -20,8 +20,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
-import static com.intellij.plugins.haxe.lang.psi.indexes.filebased.extension.fqn.HaxeFqnIndexUtil.resolveModule;
+import static com.intellij.plugins.haxe.lang.psi.indexes.filebased.extension.fqn.HaxeFqnIndexUtil.infosOf;
+import static com.intellij.plugins.haxe.lang.psi.indexes.filebased.extension.fqn.HaxeFqnIndexUtil.resolveModules;
 
 public class HaxeFullyQualifiedMemberNameIndex extends HaxeComponentBaseIndex {
 
@@ -53,41 +55,32 @@ public class HaxeFullyQualifiedMemberNameIndex extends HaxeComponentBaseIndex {
 
     public static Collection<PsiElement> getByFqn(@NotNull String name, @NotNull Project project, @Nullable GlobalSearchScope scope) {
 
+        Set<FullyQualifiedInfo> infos = infosOf(INDEX, name, scope);
+        if (infos.isEmpty()) return List.of();
+
         List<PsiElement> results = new ArrayList<>();
-
-        List<HaxeComponentIndexData> values = FileBasedIndex.getInstance().getValues(INDEX, name, scope);
-        for (HaxeComponentIndexData value : values) {
-            FullyQualifiedInfo fqn = value.getFqn();
-            if(!value.getFqn().hasMemberName()) {
-                continue;
-            }
-
-            HaxeModuleModel moduleModel = resolveModule(INDEX, name, project, scope);
-            if(moduleModel == null) {
-                continue;
-            }
-
-            if (fqn.moduleName.equals(fqn.getClassName())) {
-                HaxeClassModel mainClass = moduleModel.getMainClass();
-                // check main class
-                if (mainClass != null) {
-                    addMemberOrParameter(mainClass.getMemberSelf(fqn.memberName, null), fqn, results);
-                    // check module
-                } else {
-                    addMemberOrParameter(moduleModel.getMember(fqn.memberName, null), fqn, results);
+        for (HaxeModuleModel moduleModel : resolveModules(INDEX, name, project, scope)) {
+            for (FullyQualifiedInfo fqn : infos) {
+                if (fqn.hasMemberName()) {
+                    addMemberOrParameter(findMember(moduleModel, fqn), fqn, results);
                 }
-                // find non-main class
-            }else if(fqn.hasClassName()) {
-                HaxeClassModel classModel = moduleModel.getClass(fqn.className);
-                if (classModel != null) {
-                    addMemberOrParameter(classModel.getMemberSelf(fqn.memberName, null), fqn, results);
-                }
-                // module-level member: the stored fqn carries no class segment
-            }else {
-                addMemberOrParameter(moduleModel.getMember(fqn.memberName, null), fqn, results);
             }
         }
         return results;
+    }
+
+    @Nullable
+    private static HaxeBaseMemberModel findMember(@NotNull HaxeModuleModel moduleModel, @NotNull FullyQualifiedInfo fqn) {
+        if (fqn.moduleName.equals(fqn.getClassName())) {
+            HaxeClassModel mainClass = moduleModel.getMainClass();
+            return mainClass != null ? mainClass.getMemberSelf(fqn.memberName, null) : moduleModel.getMember(fqn.memberName, null);
+        }
+        if (fqn.hasClassName()) {
+            HaxeClassModel classModel = moduleModel.getClass(fqn.className);
+            return classModel != null ? classModel.getMemberSelf(fqn.memberName, null) : null;
+        }
+        // module-level member: the stored fqn carries no class segment
+        return moduleModel.getMember(fqn.memberName, null);
     }
 
 
