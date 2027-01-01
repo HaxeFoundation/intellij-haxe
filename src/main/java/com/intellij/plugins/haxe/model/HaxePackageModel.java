@@ -178,29 +178,40 @@ public class HaxePackageModel implements HaxeExposableModel {
     Collection<VirtualFile> candidates = HaxeFilenameCandidateCache.getInstance(project.getProject()).candidatesFor(fname + ".hx");
     if (candidates.isEmpty()) return null;
 
-    String relative = relativeFilePath(fname, accessPath);
-    VirtualFile found = findInRoot(root, relative, candidates);
+    Map<VirtualFile, VirtualFile> byBaseDirectory = byBaseDirectory(candidates, relativeFilePath(fname, accessPath));
+    if (byBaseDirectory.isEmpty()) return null;
+
+    VirtualFile found = byBaseDirectory.get(root.root);
     if (found != null) return asHaxeFile(found);
 
     // scan all source roots in project order (some libs share package names)
     for (HaxeSourceRootModel other : project.getRoots()) {
-      found = findInRoot(other, relative, candidates);
+      found = byBaseDirectory.get(other.root);
       if (found != null) return asHaxeFile(found);
     }
     return null;
   }
 
-  /**
-   * One VFS descent instead of a relative-path walk per candidate. Candidate
-   * membership doubles as the exact-name check: on a case-insensitive
-   * filesystem the descent can return a case-mismatched file, which the
-   * index never lists under this name.
-   */
-  @Nullable
-  private static VirtualFile findInRoot(HaxeSourceRootModel rootModel, String relative, Collection<VirtualFile> candidates) {
-    if (rootModel.root == null) return null;
-    VirtualFile file = rootModel.root.findFileByRelativePath(relative);
-    return file != null && candidates.contains(file) ? file : null;
+  @NotNull
+  private static Map<VirtualFile, VirtualFile> byBaseDirectory(@NotNull Collection<VirtualFile> candidates, @NotNull String relative) {
+    Map<VirtualFile, VirtualFile> result = new HashMap<>();
+    for (VirtualFile candidate : candidates) {
+      if (!endsWithPath(candidate, relative)) continue;
+      VirtualFile directory = candidate.getParent();
+      for (int i = relative.indexOf('/'); i >= 0 && directory != null; i = relative.indexOf('/', i + 1)) {
+        directory = directory.getParent();
+      }
+      if (directory != null) result.put(directory, candidate);
+    }
+    return result;
+  }
+
+  private static boolean endsWithPath(@NotNull VirtualFile file, @NotNull String relative) {
+    String path = file.getPath();
+    int start = path.length() - relative.length();
+    return start > 0
+           && path.charAt(start - 1) == '/'
+           && path.regionMatches(!file.isCaseSensitive(), start, relative, 0, relative.length());
   }
 
   private static @NotNull String relativeFilePath(String fname, String accessPath) {
