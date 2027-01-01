@@ -58,7 +58,7 @@ public class HaxeBinaryOperatorApplicabilityInspection extends HaxeInspection {
       String operatorText = operator.getText();
 
       // warning for operators on dynamic that are not simple equals expresions
-      if (!operatorText.equals("==") && !operatorText.equals("!=")) {
+      if (!operatorText.equals("==") && !operatorText.equals("!=") && !isMacroCall(leftChild) && !isMacroCall(rightChild)) {
         if (nonNullLhsType.isDynamic() || nonNullRhsType.isDynamic()) {
           String error = HaxeBundle.message("haxe.semantic.binary.operator.on.dynamic", operatorText);
           reporter.problem(HighlightSeverity.WEAK_WARNING, error)
@@ -91,6 +91,13 @@ public class HaxeBinaryOperatorApplicabilityInspection extends HaxeInspection {
                 .create();
       }
     }
+  }
+
+  private static boolean isMacroCall(PsiElement operand) {
+    return operand instanceof HaxeCallExpression call
+           && call.getExpression() instanceof HaxeReferenceExpression function
+           && function.resolve() instanceof HaxeMethod method
+           && method.isMacro();
   }
 
   private static boolean isAllPipedEnumValues(HaxeExpression expression) {

@@ -219,6 +219,11 @@ public class HaxeSemanticAnnotatorTest extends HaxeSemanticAnnotatorTestBase {
     doTestNoFixWithWarnings();
   }
   @Test
+  @DisplayName("operator on a macro call")
+  public void testOperatorOnMacroCall() throws Throwable {
+    doTestNoFixWithWeakWarnings();
+  }
+  @Test
   @DisplayName("iterator type resolve")
   public void testIteratorTypeResolve() throws Throwable {
     myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
