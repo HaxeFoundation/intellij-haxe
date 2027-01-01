@@ -21,7 +21,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
-import static com.intellij.plugins.haxe.lang.psi.indexes.filebased.extension.fqn.HaxeFqnIndexUtil.resolveModule;
+import static com.intellij.plugins.haxe.lang.psi.indexes.filebased.extension.fqn.HaxeFqnIndexUtil.resolveModules;
 
 public class HaxeFullyQualifiedModuleNameIndex extends HaxeComponentBaseIndex {
 
@@ -54,11 +54,8 @@ public class HaxeFullyQualifiedModuleNameIndex extends HaxeComponentBaseIndex {
     public static Collection<HaxeModule> getByFqn(@NotNull String name, @NotNull Project project, @Nullable GlobalSearchScope scope) {
 
         List<HaxeModule> results = new ArrayList<>();
-
-        List<HaxeComponentIndexData> values = FileBasedIndex.getInstance().getValues(INDEX, name, scope);
-        for (HaxeComponentIndexData value : values) {
-            HaxeModuleModel moduleModel = resolveModule(INDEX, name, project, scope);
-            if (moduleModel != null && moduleModel.getBasePsi() instanceof HaxeModule haxeModule) {
+        for (HaxeModuleModel moduleModel : resolveModules(INDEX, name, project, scope)) {
+            if (moduleModel.getBasePsi() instanceof HaxeModule haxeModule) {
                 results.add(haxeModule);
             }
         }

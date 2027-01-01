@@ -23,24 +23,24 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ModuleRootEvent;
 import com.intellij.openapi.roots.ModuleRootListener;
 import com.intellij.openapi.roots.OrderEnumerator;
+import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.plugins.haxe.v2.buildtools.info.HaxeDefineContextService;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.plugins.haxe.v2.buildtools.classpaths.HaxeExternalClasspathStore;
+import com.intellij.plugins.haxe.v2.buildtools.classpaths.HaxeExternalClasspaths;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static com.intellij.plugins.haxe.model.HaxeStdTypesFileModel.STD_TYPES_HX;
 
@@ -57,16 +57,19 @@ public class HaxeProjectModel {
   private static final Key<HaxeProjectModel> HAXE_MODULE_MODEL_KEY = new Key<>("HAXE_MODULE_PROJECT_MODEL");
 
   private final Project project;
-  @Nullable private final Module module;
+  @Nullable private final ModuleView view;
 
   // caches live on the project-level instance only; module views delegate
-  private final Map<Module, RootsCache> moduleRootsCaches = new ConcurrentHashMap<>();
+  private final Map<ModuleView, RootsCache> moduleRootsCaches = new ConcurrentHashMap<>();
   private volatile RootsCache projectRootsCache;
 
-  private HaxeProjectModel(Project project, @Nullable Module module) {
+  record ModuleView(@NotNull Module module, @Nullable Module compiling) {
+  }
+
+  private HaxeProjectModel(Project project, @Nullable ModuleView view) {
     this.project = project;
-    this.module = module;
-    if (module == null) {
+    this.view = view;
+    if (view == null) {
       addProjectListeners();
     }
   }
@@ -76,9 +79,13 @@ public class HaxeProjectModel {
     if (module == null) {
       return fromProject(element.getProject());
     }
+    Module compiling = compilingModuleOf(element);
+    if (compiling != null && compiling != module) {
+      return new HaxeProjectModel(module.getProject(), new ModuleView(module, compiling));
+    }
     HaxeProjectModel model = module.getUserData(HAXE_MODULE_MODEL_KEY);
     if (model == null) {
-      model = new HaxeProjectModel(module.getProject(), module);
+      model = new HaxeProjectModel(module.getProject(), new ModuleView(module, null));
       module.putUserData(HAXE_MODULE_MODEL_KEY, model);
     }
     return model;
@@ -94,7 +101,16 @@ public class HaxeProjectModel {
   @Nullable
   public static Module moduleOf(@NotNull PsiElement element) {
     PsiFile file = element.getContainingFile();
-    return ModuleUtilCore.findModuleForPsiElement(file != null ? file : element);
+    VirtualFile virtualFile = HaxeDefineContextService.physicalFileOf(file);
+    boolean outsideModules = virtualFile != null && ProjectFileIndex.getInstance(element.getProject()).getModuleForFile(virtualFile) == null;
+    Module compiling = outsideModules ? compilingModuleOf(element) : null;
+    return compiling != null ? compiling : ModuleUtilCore.findModuleForPsiElement(file != null ? file : element);
+  }
+
+  @Nullable
+  private static Module compilingModuleOf(@NotNull PsiElement element) {
+    VirtualFile file = HaxeDefineContextService.physicalFileOf(element.getContainingFile());
+    return file == null ? null : HaxeExternalClasspaths.compilingModule(element.getProject(), file);
   }
 
   public static HaxeProjectModel fromProject(Project project) {
@@ -172,6 +188,12 @@ public class HaxeProjectModel {
   }
 
   @Nullable
+  public HaxeFileModel findModule(@NotNull String packageName, @NotNull String moduleName) {
+    List<HaxeSourceRootModel> roots = getRoots();
+    return roots.isEmpty() ? null : new HaxePackageModel(roots.getFirst(), packageName, null).getFileModel(moduleName);
+  }
+
+  @Nullable
   public HaxePackageModel resolvePackage(FullyQualifiedInfo info) {
     return resolvePackage(info, null);
   }
@@ -208,7 +230,7 @@ public class HaxeProjectModel {
 
   private RootsCache getRootsCache() {
     HaxeProjectModel projectModel = fromProject(project);
-    if (module == null) {
+    if (view == null) {
       RootsCache cache = projectModel.projectRootsCache;
       if (cache == null) {
         cache = RootsCache.forProject(this);
@@ -216,7 +238,7 @@ public class HaxeProjectModel {
       }
       return cache;
     }
-    return projectModel.moduleRootsCaches.computeIfAbsent(module, m -> RootsCache.forModule(this, m));
+    return projectModel.moduleRootsCaches.computeIfAbsent(view, key -> RootsCache.forView(this, key));
   }
 }
 
@@ -232,11 +254,14 @@ class RootsCache {
   }
 
   static RootsCache forProject(HaxeProjectModel model) {
-    OrderEnumerator withoutSdk = OrderEnumerator.orderEntries(model.getProject()).withoutSdk();
-    OrderEnumerator sdkOnly = OrderEnumerator.orderEntries(model.getProject()).sdkOnly();
-    OrderEnumerator everything = OrderEnumerator.orderEntries(model.getProject());
-    List<VirtualFile> externalClasspaths = HaxeExternalClasspathStore.getInstance(model.getProject()).allDirectories();
-    return new RootsCache(collectRoots(model, withoutSdk, externalClasspaths), findStdRoot(model, sdkOnly, everything));
+    Project project = model.getProject();
+    OrderEnumerator libraries = OrderEnumerator.orderEntries(project).librariesOnly();
+    List<VirtualFile> external = new ArrayList<>(HaxeExternalClasspathStore.getInstance(project).allDirectories());
+    external.removeAll(List.of(libraries.getSourceRoots()));
+    ClassPaths classPaths = new ClassPaths(OrderEnumerator.orderEntries(project).withoutSdk().withoutLibraries(), external, libraries);
+    OrderEnumerator sdkOnly = OrderEnumerator.orderEntries(project).sdkOnly();
+    OrderEnumerator everything = OrderEnumerator.orderEntries(project);
+    return new RootsCache(collectRoots(model, List.of(classPaths)), findStdRoot(model, sdkOnly, everything));
   }
 
   /**
@@ -245,26 +270,44 @@ class RootsCache {
    * module's. This is what keeps a Haxe 4 module and a Haxe 5 module
    * in one project resolving against their respective standard libraries.
    */
-  static RootsCache forModule(HaxeProjectModel model, Module module) {
-    OrderEnumerator withoutSdk = OrderEnumerator.orderEntries(module).recursively().withoutSdk();
-    OrderEnumerator sdkOnly = OrderEnumerator.orderEntries(module).sdkOnly();
-    OrderEnumerator everything = OrderEnumerator.orderEntries(module).recursively();
-    List<VirtualFile> externalClasspaths = HaxeExternalClasspathStore.getInstance(model.getProject()).directoriesOf(module.getName());
-    return new RootsCache(collectRoots(model, withoutSdk, externalClasspaths), findStdRoot(model, sdkOnly, everything));
+  static RootsCache forView(HaxeProjectModel model, HaxeProjectModel.ModuleView view) {
+    HaxeSourceRootModel stdRoot = findStdRoot(model, view.module());
+    if (view.compiling() == null) {
+      return new RootsCache(collectRoots(model, List.of(classPathsOf(model, view.module()))), stdRoot);
+    }
+    List<ClassPaths> classPaths = List.of(classPathsOf(model, view.module()), classPathsOf(model, view.compiling()));
+    if (stdRoot == HaxeSourceRootModel.DUMMY) stdRoot = findStdRoot(model, view.compiling());
+    return new RootsCache(collectRoots(model, classPaths), stdRoot);
   }
 
-  private static List<HaxeSourceRootModel> collectRoots(HaxeProjectModel model,
-                                                        OrderEnumerator withoutSdk,
-                                                        List<VirtualFile> externalClasspaths) {
-    return Stream.of(
-        Arrays.stream(withoutSdk.getSourceRoots()),
-        Arrays.stream(withoutSdk.getClassesRoots()),
-        externalClasspaths.stream()
-    )
-      .flatMap(Function.identity())
+  private record ClassPaths(OrderEnumerator sources, List<VirtualFile> external, OrderEnumerator libraries) {
+  }
+
+  private static ClassPaths classPathsOf(HaxeProjectModel model, Module module) {
+    return new ClassPaths(OrderEnumerator.orderEntries(module).recursively().withoutSdk().withoutLibraries(),
+                          HaxeExternalClasspathStore.getInstance(model.getProject()).directoriesOf(module.getName()),
+                          OrderEnumerator.orderEntries(module).recursively().librariesOnly());
+  }
+
+  private static List<HaxeSourceRootModel> collectRoots(HaxeProjectModel model, List<ClassPaths> classPaths) {
+    List<VirtualFile> roots = new ArrayList<>();
+    for (ClassPaths paths : classPaths) {
+      Collections.addAll(roots, paths.sources().getSourceRoots());
+      roots.addAll(paths.external().reversed());
+    }
+    for (ClassPaths paths : classPaths) Collections.addAll(roots, paths.libraries().getSourceRoots());
+    for (ClassPaths paths : classPaths) {
+      Collections.addAll(roots, paths.sources().getClassesRoots());
+      Collections.addAll(roots, paths.libraries().getClassesRoots());
+    }
+    return roots.stream()
       .distinct()
       .map(root -> new HaxeSourceRootModel(model, root))
-      .collect(Collectors.toList());
+      .toList();
+  }
+
+  private static HaxeSourceRootModel findStdRoot(HaxeProjectModel model, Module module) {
+    return findStdRoot(model, OrderEnumerator.orderEntries(module).sdkOnly(), OrderEnumerator.orderEntries(module).recursively());
   }
 
   private static HaxeSourceRootModel findStdRoot(HaxeProjectModel model,

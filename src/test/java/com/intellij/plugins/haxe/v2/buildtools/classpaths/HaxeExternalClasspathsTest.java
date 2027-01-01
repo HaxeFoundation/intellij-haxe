@@ -12,9 +12,12 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess;
 import com.intellij.plugins.haxe.HaxeCodeInsightFixtureTestCase;
 import com.intellij.plugins.haxe.lang.psi.HaxeClass;
+import com.intellij.plugins.haxe.util.HaxeResolveUtil;
 import com.intellij.plugins.haxe.model.FullyQualifiedInfo;
+import com.intellij.plugins.haxe.model.HaxeClassModel;
 import com.intellij.plugins.haxe.model.HaxeModel;
 import com.intellij.plugins.haxe.model.HaxeProjectModel;
+import com.intellij.plugins.haxe.model.type.SpecificHaxeClassReference;
 import com.intellij.plugins.haxe.v2.buildsystem.HaxeBuildFile;
 import com.intellij.plugins.haxe.v2.buildsystem.HaxeBuildFileType;
 import com.intellij.plugins.haxe.v2.buildtools.classpaths.HaxeExternalClasspaths.ExternalClasspath;
@@ -24,6 +27,7 @@ import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.search.PsiSearchHelper;
 import com.intellij.psi.search.SearchScope;
 import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.testFramework.IndexingTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
 import org.jetbrains.annotations.NotNull;
@@ -176,6 +180,49 @@ public class HaxeExternalClasspathsTest extends HaxeCodeInsightFixtureTestCase {
   }
 
   @Test
+  @DisplayName("the class path declared last replaces a class of the others and of a library")
+  public void testTheClassPathDeclaredLastWins() throws IOException {
+    VirtualFile library = outsideDirectory("haxe-library");
+    VirtualFile patches = outsideDirectory("haxe-patches");
+    VirtualFile overrides = outsideDirectory("haxe-overrides");
+    for (String type : List.of("class Quad", "#if js class Js {} #end class Mesh")) {
+      String path = "gfx/" + type.substring(type.lastIndexOf(' ') + 1) + ".hx";
+      writeClass(library, path, "package gfx; " + type + " { public var library:Int; }");
+      writeClass(patches, path, "package gfx; " + type + " { public var patched:Int; }");
+      writeClass(overrides, path, "package gfx; " + type + " { public var overridden:Int; }");
+    }
+    PsiTestUtil.addLibrary(myFixture.getModule(), "gfx-library", library.getPath(), new String[]{""}, new String[]{""});
+    PsiFile main = myFixture.addFileToProject(MAIN_HX_NAME, "class Main {}");
+    IndexingTestUtil.waitUntilIndexesAreReady(getProject());
+    assertEquals("library", fieldOf("gfx.Quad", main));
+    assertEquals("library", fieldOf("gfx.Mesh", main));
+
+    publish(myFixture.getModule(), hxmlBuild("-cp src\n-cp " + patches.getPath() + "\n-cp " + overrides.getPath() + "\n-main Main\n"));
+    IndexingTestUtil.waitUntilIndexesAreReady(getProject());
+    assertEquals("overridden", fieldOf("gfx.Quad", main));
+    assertEquals("overridden", fieldOf("gfx.Mesh", main));
+  }
+
+  @Test
+  @DisplayName("a class names the winning copy of its neighbour, in a library too")
+  public void testANeighbourInThePackageIsTheWinningCopy() throws IOException {
+    VirtualFile library = outsideDirectory("haxe-library");
+    VirtualFile overrides = outsideDirectory("haxe-overrides");
+    writeClass(library, "gfx/Log.hx", "package gfx; class Log { public var library:Int; }");
+    writeClass(library, "gfx/LibraryUser.hx", "package gfx; class LibraryUser { public var log:Log; }");
+    writeClass(overrides, "gfx/Log.hx", "package gfx; class Log { public var overridden:Int; }");
+    writeClass(overrides, "gfx/OverrideUser.hx", "package gfx; class OverrideUser { public var log:Log; }");
+    myFixture.addFileToProject("src/other/Log.hx", "package other; class Log { public var other:Int; }");
+    PsiTestUtil.addLibrary(myFixture.getModule(), "gfx-library", library.getPath(), new String[]{""}, new String[]{""});
+    PsiFile main = myFixture.addFileToProject(MAIN_HX_NAME, "class Main {}");
+    publish(myFixture.getModule(), hxmlBuild("-cp src\n-cp " + overrides.getPath() + "\n-main Main\n"));
+    IndexingTestUtil.waitUntilIndexesAreReady(getProject());
+
+    assertEquals("overridden", fieldOfFieldType("gfx.LibraryUser", main));
+    assertEquals("overridden", fieldOfFieldType("gfx.OverrideUser", main));
+  }
+
+  @Test
   @DisplayName("a declaration under an external classpath is used by the module reaching it")
   public void testADeclarationUnderAnExternalClasspathIsUsedByTheModuleReachingIt() throws IOException {
     addSharedModule();
@@ -189,6 +236,32 @@ public class HaxeExternalClasspathsTest extends HaxeCodeInsightFixtureTestCase {
 
     boolean reachesMain = useScope instanceof GlobalSearchScope globalScope && globalScope.contains(main.getVirtualFile());
     assertTrue(reachesMain, "the module reaching the shared folder holds usages of its declarations");
+  }
+
+  @Test
+  @DisplayName("a file under an external classpath resolves what the module compiling it has")
+  public void testAFileUnderAnExternalClasspathResolvesWhatTheModuleCompilingItHas() throws IOException {
+    addSharedModule();
+    PsiFile platform = myFixture.addFileToProject(PLATFORM_HX_NAME, PLATFORM_HX_SOURCE);
+    myFixture.addFileToProject("src/app/Services.hx", "package app; class Services {}");
+    HaxeBuildFile buildFile = hxmlBuild("-cp src\n-cp " + SHARED_SOURCES_PATH + "\n-main Main\n");
+
+    assertEquals(List.of(), resolveFrom(platform, "app.Services"), "the shared module does not depend on the fixture module");
+
+    publish(myFixture.getModule(), buildFile);
+    assertEquals(1, resolveFrom(platform, "app.Services").size(), "the build compiling the shared folder brings its sources along");
+    assertEquals(1, resolveFrom(platform, "shared.Platform").size(), "the file's own module stays in reach");
+  }
+
+  @Test
+  @DisplayName("a file no build compiles keeps to its own module")
+  public void testAFileNoBuildCompilesKeepsToItsOwnModule() throws IOException {
+    addSharedModule();
+    PsiFile other = myFixture.addFileToProject(SHARED_MODULE_NAME + "/tools/Tool.hx", "class Tool {}");
+    myFixture.addFileToProject("src/app/Services.hx", "package app; class Services {}");
+
+    publish(myFixture.getModule(), hxmlBuild("-cp src\n-cp " + SHARED_SOURCES_PATH + "\n-main Main\n"));
+    assertEquals(List.of(), resolveFrom(other, "app.Services"));
   }
 
   /** The nested module "shared": content root {@code shared/}, source root {@code shared/src}. */
@@ -236,6 +309,35 @@ public class HaxeExternalClasspathsTest extends HaxeCodeInsightFixtureTestCase {
     FullyQualifiedInfo info = new FullyQualifiedInfo(qualifiedName);
     List<HaxeModel> resolved = ReadAction.computeBlocking(() -> HaxeProjectModel.fromElement(file).resolve(info, file.getResolveScope()));
     return resolved == null ? List.of() : resolved;
+  }
+
+  private static void writeClass(@NotNull VirtualFile root, @NotNull String path, @NotNull String source) throws IOException {
+    Path file = Path.of(root.getPath(), path);
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, source);
+    assertNotNull(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(file), "the file must be visible to the VFS");
+  }
+
+  @NotNull
+  private static String fieldOf(@NotNull String qualifiedName, @NotNull PsiFile file) {
+    return ReadAction.computeBlocking(() -> {
+      HaxeClass found = HaxeResolveUtil.findClassByQName(qualifiedName, file);
+      assertNotNull(found, qualifiedName + " must resolve");
+      return String.valueOf(found.getModel().getFields().getFirst().getName());
+    });
+  }
+
+  @NotNull
+  private static String fieldOfFieldType(@NotNull String qualifiedName, @NotNull PsiFile file) {
+    return ReadAction.computeBlocking(() -> {
+      HaxeClass user = HaxeResolveUtil.findClassByQName(qualifiedName, file);
+      assertNotNull(user, qualifiedName + " must resolve");
+      SpecificHaxeClassReference type = user.getModel().getFields().getFirst().getResultType(null).getClassType();
+      assertNotNull(type, "the field's type must resolve");
+      HaxeClassModel model = type.getHaxeClassModel();
+      assertNotNull(model, "the field's class must resolve");
+      return String.valueOf(model.getFields().getFirst().getName());
+    });
   }
 
   /** A folder outside every module, readable through the VFS for this test and deleted after it. */
