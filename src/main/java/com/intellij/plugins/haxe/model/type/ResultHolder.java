@@ -19,7 +19,9 @@
  */
 package com.intellij.plugins.haxe.model.type;
 
+import com.intellij.openapi.project.DumbService;
 import com.intellij.plugins.haxe.lang.psi.HaxeClass;
+import com.intellij.plugins.haxe.lang.psi.HaxeType;
 import com.intellij.plugins.haxe.model.evaluator.assign.HaxeAssignEvaluation;
 import com.intellij.plugins.haxe.model.evaluator.assign.HaxeTypeCompatible;
 import com.intellij.psi.PsiElement;
@@ -291,9 +293,14 @@ public class ResultHolder {
     return cacheable && !classPsiMissing();
   }
 
+  private static boolean namesMissingClass(SpecificHaxeClassReference classReference) {
+    PsiElement context = classReference.getElementContext();
+    return context instanceof HaxeType && !DumbService.isDumb(context.getProject());
+  }
+
   private boolean classPsiMissing() {
     if(type instanceof SpecificHaxeClassReference classReference) {
-      return classReference.getTypePsi() == null;
+      return classReference.getTypePsi() == null && !namesMissingClass(classReference);
     }
     return false;
   }
