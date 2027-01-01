@@ -11,6 +11,7 @@ import com.intellij.plugins.haxe.lang.psi.*;
 import com.intellij.plugins.haxe.model.*;
 import com.intellij.plugins.haxe.model.fixer.*;
 import static com.intellij.plugins.haxe.ide.annotator.semantics.AnnotatorUtil.hasMacroForCodeGeneration;
+import static com.intellij.plugins.haxe.ide.annotator.semantics.AnnotatorUtil.inheritsFromMacroBuiltClass;
 import static com.intellij.plugins.haxe.lang.psi.HaxePsiModifier.*;
 import com.intellij.plugins.haxe.ide.inspections.HaxeInspection;
 
@@ -107,7 +108,10 @@ public class HaxeMethodOverrideInspection extends HaxeInspection {
     }
 
     if (currentModifiers.hasModifier(OVERRIDE) && !requiredOverride) {
-      if (!hasMacroForCodeGeneration(currentMethod.getDeclaringClass())) {
+      HaxeClassModel superclass = currentClass.getParentClass();
+      boolean parentDeclaresName = superclass != null && superclass.getMember(currentMethod.getName(), null) != null;
+      boolean mayOverrideGenerated = !parentDeclaresName && inheritsFromMacroBuiltClass(currentClass);
+      if (!hasMacroForCodeGeneration(currentClass) && !mayOverrideGenerated) {
         reporter.problem(HighlightSeverity.ERROR, HaxeBundle.message("haxe.semantic.overriding.nothing"))
           .range(currentModifiers.getModifierPsi(OVERRIDE))
           .withFix(new HaxeModifierRemoveFixer(currentModifiers, OVERRIDE))
