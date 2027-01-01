@@ -1062,6 +1062,13 @@ public class HaxeSemanticAnnotatorTest extends HaxeSemanticAnnotatorTestBase {
     }
 
     @Test
+    @DisplayName("index access operator")
+    public void testIndexAccessOperator() throws Exception {
+      myFixture.enableInspections(HaxeUnresolvedSymbolInspection.class);
+      doTestNoFixWithWarnings();
+    }
+
+    @Test
     @DisplayName("no incompatible type error on chained maps")
     public void testNoIncompatibleTypeErrorOnChainedMaps() throws Exception {
       doTestNoFixWithWarnings();
