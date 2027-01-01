@@ -258,6 +258,9 @@ public class HaxeOperatorResolver {
   ///  Int | Bitwise operators involving Dynamic
   ///  Bool | Comparisons and boolean operators
   private static SpecificTypeReference handleOperatorForDynamic(SpecificTypeReference left, SpecificTypeReference right, String operator, PsiElement elementContext) {
+    if (operator.equals("??")) {
+      return left.isDynamic() ? right : left;
+    }
     if(operator.equals("+")) {
       if (left.isString() || right.isString()) return SpecificHaxeClassReference.getString(elementContext);
       return SpecificHaxeClassReference.getDynamic(elementContext);
