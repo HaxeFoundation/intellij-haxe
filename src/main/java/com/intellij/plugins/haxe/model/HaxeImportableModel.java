@@ -19,9 +19,12 @@ package com.intellij.plugins.haxe.model;
 import com.intellij.openapi.util.RecursionGuard;
 import com.intellij.openapi.util.RecursionManager;
 import com.intellij.plugins.haxe.lang.psi.*;
+import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
 import com.intellij.psi.util.CachedValueProvider;
 import com.intellij.psi.util.CachedValuesManager;
+import com.intellij.psi.util.PsiModificationTracker;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -73,11 +76,19 @@ public abstract class HaxeImportableModel implements HaxeExposableModel {
 
     return CachedValuesManager.getCachedValue(importableModel.getBasePsi(), () -> {
       Set<HaxeModel> exposedMembers = importableModel.getExposedMembersInternal();
-      PsiElement[] dependencies = new PsiElement[exposedMembers.size() + 1];
-      int i = 0;
-      dependencies[i++] = importableModel.getBasePsi();
+      Set<Object> dependencies = new LinkedHashSet<>();
+      dependencies.add(importableModel.getBasePsi());
       for (HaxeModel xMember : exposedMembers) {
-        dependencies[i++] = xMember.getBasePsi();
+        PsiElement member = xMember.getBasePsi();
+        PsiFile file = member.getContainingFile();
+        dependencies.add(file != null ? file : member);
+      }
+      if (exposedMembers.isEmpty()) {
+        dependencies.add(PsiModificationTracker.MODIFICATION_COUNT);
+      }
+      boolean hasWildcard = importableModel instanceof HaxeImportModel importModel && importModel.hasWildcard();
+      if (exposedMembers.isEmpty() || hasWildcard) {
+        dependencies.add(VirtualFileManager.VFS_STRUCTURE_MODIFICATIONS);
       }
       //Sorting before returing as we have had some Non-idempotent computation exceptions that might be due to the item order
       // Note: these issues started after we started handling import.hx files per source root, so  there might be something
@@ -89,7 +100,7 @@ public abstract class HaxeImportableModel implements HaxeExposableModel {
               }))
               .toList();
 
-      return new CachedValueProvider.Result<>(list, (Object[]) dependencies);
+      return new CachedValueProvider.Result<>(list, dependencies.toArray());
     });
   }
 
